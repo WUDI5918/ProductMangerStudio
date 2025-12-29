@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useData } from '../context/DataContext.tsx';
 import { LibraryItem, ProductFile, FileCategory } from '../types.ts';
 import { FileText, Image, Box, Paperclip, Upload, Trash2, Eye, Search } from 'lucide-react';
@@ -19,10 +19,42 @@ const TABS: { id: FileCategory; label: string; icon: React.ElementType }[] = [
 
 const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
     const { getFiles, addFile, removeFile } = useData();
-    const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
-    const [activeTab, setActiveTab] = useState<FileCategory>('manual');
-    const [searchTerm, setSearchTerm] = useState('');
+    const [selectedItemId, setSelectedItemId] = useState<string | null>(() => {
+        return localStorage.getItem('dc_selectedItemId') || null;
+    });
+    const [activeTab, setActiveTab] = useState<FileCategory>(() => {
+        return (localStorage.getItem('dc_activeTab') as FileCategory) || 'manual';
+    });
+    const [searchTerm, setSearchTerm] = useState(() => {
+        return localStorage.getItem('dc_searchTerm') || '';
+    });
     const [previewFile, setPreviewFile] = useState<ProductFile | null>(null);
+    const [files, setFiles] = useState<ProductFile[]>([]);
+
+    useEffect(() => {
+        if (selectedItemId) {
+            localStorage.setItem('dc_selectedItemId', selectedItemId);
+        } else {
+            localStorage.removeItem('dc_selectedItemId');
+        }
+    }, [selectedItemId]);
+
+    useEffect(() => {
+        localStorage.setItem('dc_activeTab', activeTab);
+    }, [activeTab]);
+
+    useEffect(() => {
+        localStorage.setItem('dc_searchTerm', searchTerm);
+    }, [searchTerm]);
+
+    // Fetch files when item selected
+    React.useEffect(() => {
+        if (selectedItemId) {
+            getFiles(selectedItemId).then(setFiles);
+        } else {
+            setFiles([]);
+        }
+    }, [selectedItemId, getFiles]);
 
     const selectedItem = useMemo(() => items.find(i => i.id === selectedItemId), [items, selectedItemId]);
 
@@ -35,16 +67,15 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
     }, [items, searchTerm]);
 
     const currentFiles = useMemo(() => {
-        if (!selectedItemId) return [];
-        return getFiles(selectedItemId).filter(f => f.category === activeTab);
-    }, [selectedItemId, activeTab, getFiles]);
+        return files.filter(f => f.category === activeTab);
+    }, [files, activeTab]);
 
     const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (!selectedItemId || !e.target.files?.[0]) return;
         const file = e.target.files[0];
 
         const reader = new FileReader();
-        reader.onload = (event) => {
+        reader.onload = async (event) => {
             const result = event.target?.result as string;
             const newFile: ProductFile = {
                 id: Date.now().toString(),
@@ -55,10 +86,27 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                 size: file.size,
                 uploadDate: new Date().toISOString(),
             };
-            addFile(selectedItemId, newFile);
+
+            // Optimistic update
+            setFiles(prev => [...prev, newFile]);
+
+            await addFile(selectedItemId, newFile);
+            // Refresh to ensure sync/URLs are correct (DB logic converts Blob to ObjectURL)
+            // Actually, addFile in DB doesn't return the ObjectURL version immediately unless we reload.
+            // Our DB service stores Blob, getFiles converts to ObjectURL.
+            // So we should re-fetch or construct ObjectURL here for immediate display if desired.
+            // The reader result IS a DataURL, which works fine for immediate display.
+            // But next time we fetch we get ObjectURL. Both work in <img> src.
         };
         reader.readAsDataURL(file);
         e.target.value = ''; // Reset input
+    };
+
+    // Helper to handle remove
+    const handleRemove = async (fileId: string) => {
+        if (!selectedItemId) return;
+        setFiles(prev => prev.filter(f => f.id !== fileId));
+        await removeFile(selectedItemId, fileId);
     };
 
     const renderFilePreview = (file: ProductFile) => {
@@ -156,7 +204,11 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                         type="file"
                                         className="hidden"
                                         onChange={handleFileUpload}
-                                        accept={activeTab === '3d' ? '.glb,.gltf' : activeTab === '2d' ? '.png,.jpg,.svg,.dwg,.dxf,.pdf' : '*'}
+                                        accept={((): string => {
+                                            if (activeTab === '3d') return '.glb,.gltf';
+                                            if (activeTab === '2d') return '.png,.jpg,.svg,.dwg,.dxf,.pdf';
+                                            return '*';
+                                        })()}
                                     />
                                 </label>
                             </div>
@@ -178,7 +230,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                 </div>
                                             </div>
                                             <button
-                                                onClick={() => removeFile(selectedItemId, file.id)}
+                                                onClick={() => handleRemove(file.id)}
                                                 className="text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity p-1"
                                             >
                                                 <Trash2 className="h-4 w-4" />

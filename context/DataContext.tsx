@@ -1,62 +1,33 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { ProductData, ProductFile } from '../types';
+import React, { createContext, useContext, useCallback } from 'react';
+import { ProductFile } from '../types';
+import { dbService } from '../services/db.ts';
 
 interface DataContextType {
-    productData: ProductData[];
-    getFiles: (libraryItemId: string) => ProductFile[];
-    addFile: (libraryItemId: string, file: ProductFile) => void;
-    removeFile: (libraryItemId: string, fileId: string) => void;
+    getFiles: (libraryItemId: string) => Promise<ProductFile[]>;
+    addFile: (libraryItemId: string, file: ProductFile) => Promise<void>;
+    removeFile: (libraryItemId: string, fileId: string) => Promise<void>;
 }
 
 const DataContext = createContext<DataContextType | undefined>(undefined);
 
 export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-    const [productData, setProductData] = useState<ProductData[]>(() => {
-        const saved = localStorage.getItem('productData');
-        return saved ? JSON.parse(saved) : [];
-    });
+    // We don't hold global state for all files anymore to avoid memory issues.
+    // Component requests files for a specific product.
 
-    useEffect(() => {
-        // Persist to localStorage for now (Note: Data URLs can be large, IDB is better but this is quick start)
-        // We might hit quotas with 3D models.
-        try {
-            localStorage.setItem('productData', JSON.stringify(productData));
-        } catch (e) {
-            console.error("Storage quota exceeded", e);
-        }
-    }, [productData]);
+    const getFiles = useCallback(async (libraryItemId: string) => {
+        return await dbService.getFiles(libraryItemId);
+    }, []);
 
-    const getFiles = (libraryItemId: string) => {
-        return productData.find(d => d.libraryItemId === libraryItemId)?.files || [];
-    };
+    const addFile = useCallback(async (libraryItemId: string, file: ProductFile) => {
+        await dbService.addFile(libraryItemId, file);
+    }, []);
 
-    const addFile = (libraryItemId: string, file: ProductFile) => {
-        setProductData(prev => {
-            const existing = prev.find(d => d.libraryItemId === libraryItemId);
-            if (existing) {
-                return prev.map(d =>
-                    d.libraryItemId === libraryItemId
-                        ? { ...d, files: [...d.files, file] }
-                        : d
-                );
-            } else {
-                return [...prev, { libraryItemId, files: [file] }];
-            }
-        });
-    };
-
-    const removeFile = (libraryItemId: string, fileId: string) => {
-        setProductData(prev =>
-            prev.map(d =>
-                d.libraryItemId === libraryItemId
-                    ? { ...d, files: d.files.filter(f => f.id !== fileId) }
-                    : d
-            )
-        );
-    };
+    const removeFile = useCallback(async (libraryItemId: string, fileId: string) => {
+        await dbService.removeFile(fileId);
+    }, []);
 
     return (
-        <DataContext.Provider value={{ productData, getFiles, addFile, removeFile }}>
+        <DataContext.Provider value={{ getFiles, addFile, removeFile }}>
             {children}
         </DataContext.Provider>
     );

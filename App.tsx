@@ -58,12 +58,31 @@ const panelOrder = [
 ];
 
 const AppContent: React.FC = () => {
-  const [activeView, setActiveView] = useState<'naming' | 'library' | 'datacenter'>('naming');
-  const [activePanel, setActivePanel] = useState<PanelType>(PanelType.IoModule);
+  const [activeView, setActiveView] = useState<'naming' | 'library' | 'datacenter'>(() => {
+    return (localStorage.getItem('app_activeView') as any) || 'naming';
+  });
+  const [activePanel, setActivePanel] = useState<PanelType>(() => {
+    return (localStorage.getItem('app_activePanel') as PanelType) || PanelType.IoModule;
+  });
   const [library, setLibrary] = useState<LibraryItem[]>([]);
   const [initialState, setInitialState] = useState<any>(null);
-  const [openCategories, setOpenCategories] = useState<string[]>(['系统附件']);
+  const [openCategories, setOpenCategories] = useState<string[]>(() => {
+    const saved = localStorage.getItem('app_openCategories');
+    return saved ? JSON.parse(saved) : ['系统附件'];
+  });
   const { addToast } = useToast();
+
+  useEffect(() => {
+    localStorage.setItem('app_activeView', activeView);
+  }, [activeView]);
+
+  useEffect(() => {
+    localStorage.setItem('app_activePanel', activePanel);
+  }, [activePanel]);
+
+  useEffect(() => {
+    localStorage.setItem('app_openCategories', JSON.stringify(openCategories));
+  }, [openCategories]);
 
   const addToLibrary = useCallback((item: Omit<LibraryItem, 'id'>) => {
     if (library.some(existingItem => existingItem.generatedName === item.generatedName)) {
