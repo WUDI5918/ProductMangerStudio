@@ -70,10 +70,10 @@ const PushInRivetPanel: React.FC<{ initialState?: any }> = ({ initialState }) =>
     setExplanation(
       <ul className="text-sm space-y-2">
         <li>
-            <code className="bg-gray-200 text-gray-800 px-1.5 py-0.5 rounded">PZMD</code> → 类型代号 ({dict.type['PZMD']})
+          <code className="bg-gray-200 text-gray-800 px-1.5 py-0.5 rounded">PZMD</code> → 类型代号 ({dict.type['PZMD']})
         </li>
         <li>
-            <code className="bg-gray-200 text-gray-800 px-1.5 py-0.5 rounded">{holeDiameter}</code> → 孔径规格 ({holeDiameter}mm)
+          <code className="bg-gray-200 text-gray-800 px-1.5 py-0.5 rounded">{holeDiameter}</code> → 孔径规格 ({holeDiameter}mm)
         </li>
       </ul>
     );
@@ -85,10 +85,10 @@ const PushInRivetPanel: React.FC<{ initialState?: any }> = ({ initialState }) =>
 
   const handleAddToLibrary = () => {
     if (permissionMode === 'view') {
-        alert('请切换到编辑模式以添加型号到库。');
-        return;
+      alert('请切换到编辑模式以添加型号到库。');
+      return;
     }
-     if (generatedName.includes('请输入')) {
+    if (generatedName.includes('请输入')) {
       alert('无法添加，请输入有效的孔径规格。');
       return;
     }
@@ -135,7 +135,7 @@ const PushInRivetPanel: React.FC<{ initialState?: any }> = ({ initialState }) =>
             </div>
             <div className="border-t border-orange-200 pt-3">
               <label htmlFor="rivet-brand-input" className="text-xs font-semibold text-orange-500/80 block uppercase tracking-wider">品牌 (Brand)</label>
-              <input type="text" id="rivet-brand-input" value={brand} onChange={(e) => setBrand(e.target.value)} className="text-lg bg-transparent focus:outline-none w-full p-0 font-bold font-mono"/>
+              <input type="text" id="rivet-brand-input" value={brand} onChange={(e) => setBrand(e.target.value)} className="text-lg bg-transparent focus:outline-none w-full p-0 font-bold font-mono" />
             </div>
           </div>
           <button

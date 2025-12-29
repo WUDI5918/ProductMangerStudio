@@ -86,9 +86,9 @@ const PowerBoxPanel: React.FC<{ initialState?: any }> = ({ initialState }) => {
 
   const generateContent = useCallback(() => {
     const {
-        inputVoltage, logicPower, inputConnector,
-        outputVoltage, outputCurrent, outputChannel, outputConnector,
-        cellEnabled, cellBrand, customCellBrandCode
+      inputVoltage, logicPower, inputConnector,
+      outputVoltage, outputCurrent, outputChannel, outputConnector,
+      cellEnabled, cellBrand, customCellBrandCode
     } = formState;
 
     const inputPart = `${inputVoltage}${logicPower}${inputConnector}`;
@@ -114,31 +114,31 @@ const PowerBoxPanel: React.FC<{ initialState?: any }> = ({ initialState }) => {
           <ul className="pl-4 list-disc list-inside">
             <li>P: 电源箱</li>
             {cellEnabled === '1' && cellPart ? (
-                <li>
-                    {cellPart}: 电芯品牌 - {cellBrand === 'C'
-                        ? `自定义`
-                        : dict.cellBrand[cellBrand as keyof typeof dict.cellBrand]}
-                </li>
+              <li>
+                {cellPart}: 电芯品牌 - {cellBrand === 'C'
+                  ? `自定义`
+                  : dict.cellBrand[cellBrand as keyof typeof dict.cellBrand]}
+              </li>
             ) : (
-                 <li>无电芯配置</li>
+              <li>无电芯配置</li>
             )}
           </ul>
         </li>
         <li className="flex flex-col">
-            <strong>输入 ({inputPart}):</strong>
-            <ul className="pl-4 list-disc list-inside">
-                <li>{dict.inputVoltage[inputVoltage as keyof typeof dict.inputVoltage]} ({inputVoltage})</li>
-                <li>{dict.logicPower[logicPower as keyof typeof dict.logicPower]} ({logicPower})</li>
-                <li>{dict.connector[inputConnector as keyof typeof dict.connector]} ({inputConnector})</li>
-            </ul>
+          <strong>输入 ({inputPart}):</strong>
+          <ul className="pl-4 list-disc list-inside">
+            <li>{dict.inputVoltage[inputVoltage as keyof typeof dict.inputVoltage]} ({inputVoltage})</li>
+            <li>{dict.logicPower[logicPower as keyof typeof dict.logicPower]} ({logicPower})</li>
+            <li>{dict.connector[inputConnector as keyof typeof dict.connector]} ({inputConnector})</li>
+          </ul>
         </li>
         <li className="flex flex-col">
-            <strong>输出 ({outputPart}):</strong>
-            <ul className="pl-4 list-disc list-inside">
-                <li>{outputVoltage}V / {outputCurrent}A</li>
-                <li>{dict.channel[outputChannel as keyof typeof dict.channel]} ({outputChannel})</li>
-                <li>{dict.connector[outputConnector as keyof typeof dict.connector]} ({outputConnector})</li>
-            </ul>
+          <strong>输出 ({outputPart}):</strong>
+          <ul className="pl-4 list-disc list-inside">
+            <li>{outputVoltage}V / {outputCurrent}A</li>
+            <li>{dict.channel[outputChannel as keyof typeof dict.channel]} ({outputChannel})</li>
+            <li>{dict.connector[outputConnector as keyof typeof dict.connector]} ({outputConnector})</li>
+          </ul>
         </li>
       </ul>
     );
@@ -150,8 +150,8 @@ const PowerBoxPanel: React.FC<{ initialState?: any }> = ({ initialState }) => {
 
   const handleAddToLibrary = () => {
     if (permissionMode === 'view') {
-        alert('请切换到编辑模式以添加型号到库。');
-        return;
+      alert('请切换到编辑模式以添加型号到库。');
+      return;
     }
     addToLibrary({
       panelType: PanelType.PowerBox,
@@ -169,23 +169,23 @@ const PowerBoxPanel: React.FC<{ initialState?: any }> = ({ initialState }) => {
         <div className="space-y-6">
           <FormSection title="电芯配置">
             <div className="col-span-1 sm:col-span-2">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <SelectInput id="powerbox-cellEnabled" label="是否启用" value={formState.cellEnabled} options={POWER_BOX_CELL_ENABLED_OPTIONS} onChange={handleFormChange} />
-                    {formState.cellEnabled === '1' && (
-                        <SelectInput id="powerbox-cellBrand" label="电芯品牌" value={formState.cellBrand} options={POWER_BOX_CELL_BRAND_OPTIONS} onChange={handleFormChange} />
-                    )}
-                </div>
-                {formState.cellEnabled === '1' && formState.cellBrand === 'C' && (
-                    <div className="mt-4">
-                        <TextInput
-                          id="powerbox-customCellBrandCode"
-                          label="自定义品牌代码 (2个字母)"
-                          value={formState.customCellBrandCode}
-                          onChange={handleFormChange}
-                          placeholder="例如: AB"
-                        />
-                    </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <SelectInput id="powerbox-cellEnabled" label="是否启用" value={formState.cellEnabled} options={POWER_BOX_CELL_ENABLED_OPTIONS} onChange={handleFormChange} />
+                {formState.cellEnabled === '1' && (
+                  <SelectInput id="powerbox-cellBrand" label="电芯品牌" value={formState.cellBrand} options={POWER_BOX_CELL_BRAND_OPTIONS} onChange={handleFormChange} />
                 )}
+              </div>
+              {formState.cellEnabled === '1' && formState.cellBrand === 'C' && (
+                <div className="mt-4">
+                  <TextInput
+                    id="powerbox-customCellBrandCode"
+                    label="自定义品牌代码 (2个字母)"
+                    value={formState.customCellBrandCode}
+                    onChange={handleFormChange}
+                    placeholder="例如: AB"
+                  />
+                </div>
+              )}
             </div>
           </FormSection>
           <FormSection title="输入配置">
@@ -219,7 +219,7 @@ const PowerBoxPanel: React.FC<{ initialState?: any }> = ({ initialState }) => {
             </div>
             <div className="border-t border-orange-200 pt-3">
               <label htmlFor="powerbox-brand-input" className="text-xs font-semibold text-orange-500/80 block uppercase tracking-wider">品牌 (Brand)</label>
-              <input type="text" id="powerbox-brand-input" value={brand} onChange={(e) => setBrand(e.target.value)} className="text-lg bg-transparent focus:outline-none w-full p-0 font-bold font-mono"/>
+              <input type="text" id="powerbox-brand-input" value={brand} onChange={(e) => setBrand(e.target.value)} className="text-lg bg-transparent focus:outline-none w-full p-0 font-bold font-mono" />
             </div>
           </div>
           <button

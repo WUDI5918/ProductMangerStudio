@@ -1,5 +1,5 @@
 {
-  "name": "Product Management Center",
+  "name": "Product Naming System",
   "description": "An internal tool for generating standardized product names for various hardware components like IO modules, driver cards, gateways, and repeaters based on their configuration.",
   "requestFramePermissions": []
 }

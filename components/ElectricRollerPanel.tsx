@@ -29,10 +29,10 @@ const CheckboxInput: React.FC<{
   id: string; label: string; checked: boolean;
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
 }> = ({ id, label, checked, onChange }) => (
-    <div className="flex items-center">
-        <input id={id} type="checkbox" checked={checked} onChange={onChange} className="h-4 w-4 text-orange-600 border-gray-300 rounded focus:ring-orange-500" />
-        <label htmlFor={id} className="ml-2 block text-sm text-gray-900">{label}</label>
-    </div>
+  <div className="flex items-center">
+    <input id={id} type="checkbox" checked={checked} onChange={onChange} className="h-4 w-4 text-orange-600 border-gray-300 rounded focus:ring-orange-500" />
+    <label htmlFor={id} className="ml-2 block text-sm text-gray-900">{label}</label>
+  </div>
 );
 
 
@@ -112,8 +112,8 @@ const ElectricRollerPanel: React.FC<{ initialState?: any }> = ({ initialState })
 
   const handleAddToLibrary = () => {
     if (permissionMode === 'view') {
-        addToast('请切换到编辑模式以添加型号到库。', 'info');
-        return;
+      addToast('请切换到编辑模式以添加型号到库。', 'info');
+      return;
     }
     addToLibrary({
       panelType: PanelType.ElectricRoller,

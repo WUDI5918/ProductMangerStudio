@@ -79,7 +79,7 @@ const CableEndCoverPanel: React.FC<{ initialState?: any }> = ({ initialState }) 
     const colorCode = color === 'C' ? customColor.toUpperCase() : color;
 
     const isInvalid = !cableType || !cableCount || !cableArea || !colorCode || !version ||
-                      Number(cableCount) <= 0 || Number(cableArea) <= 0 || Number(version) <= 0;
+      Number(cableCount) <= 0 || Number(cableArea) <= 0 || Number(version) <= 0;
 
     if (isInvalid) {
       setGeneratedName('请输入所有有效的配置参数');
@@ -94,8 +94,8 @@ const CableEndCoverPanel: React.FC<{ initialState?: any }> = ({ initialState }) 
 
     const cableTypeDict = EXPLANATION_DICTIONARIES.cableEndCover.cableType;
     const colorDict = EXPLANATION_DICTIONARIES.wireHarnessClip.color;
-    const colorExplanation = color === 'C' 
-      ? `自定义 (${colorCode})` 
+    const colorExplanation = color === 'C'
+      ? `自定义 (${colorCode})`
       : `${colorDict[color as keyof typeof colorDict]} (${colorCode})`;
 
     setExplanation(
@@ -115,8 +115,8 @@ const CableEndCoverPanel: React.FC<{ initialState?: any }> = ({ initialState }) 
 
   const handleAddToLibrary = () => {
     if (permissionMode === 'view') {
-        alert('请切换到编辑模式以添加型号到库。');
-        return;
+      alert('请切换到编辑模式以添加型号到库。');
+      return;
     }
     if (generatedName.includes('请输入')) {
       alert('无法添加，请输入所有有效的配置参数。');
@@ -136,43 +136,43 @@ const CableEndCoverPanel: React.FC<{ initialState?: any }> = ({ initialState }) 
       <section>
         <h1 className="text-2xl font-bold text-gray-800 pb-2 mb-6 border-b-2 border-orange-500 inline-block">线缆终端护套配置</h1>
         <div className="space-y-4">
-            <SelectInput id="cec-cableType" label="线缆类型 (RX)" value={formState.cableType} options={CABLE_END_COVER_CABLE_TYPE_OPTIONS} onChange={handleFormChange} />
+          <SelectInput id="cec-cableType" label="线缆类型 (RX)" value={formState.cableType} options={CABLE_END_COVER_CABLE_TYPE_OPTIONS} onChange={handleFormChange} />
+          <TextInput
+            id="cec-cableCount"
+            label="适用电缆数量 (N)"
+            type="number"
+            value={formState.cableCount}
+            onChange={handleFormChange}
+            placeholder="例如: 2"
+          />
+          <TextInput
+            id="cec-cableArea"
+            label="电缆截面积 (Y)"
+            type="number"
+            value={formState.cableArea}
+            onChange={handleFormChange}
+            placeholder="例如: 4"
+            addon="mm²"
+          />
+          <SelectInput id="cec-color" label="颜色 (C)" value={formState.color} options={WHC_COLOR_OPTIONS} onChange={handleFormChange} />
+          {formState.color === 'C' && (
             <TextInput
-                id="cec-cableCount"
-                label="适用电缆数量 (N)"
-                type="number"
-                value={formState.cableCount}
-                onChange={handleFormChange}
-                placeholder="例如: 2"
+              id="cec-customColor"
+              label="自定义颜色代码 (1-2个字母)"
+              value={formState.customColor}
+              onChange={handleFormChange}
+              placeholder="例如: P"
+              maxLength={2}
             />
-            <TextInput
-                id="cec-cableArea"
-                label="电缆截面积 (Y)"
-                type="number"
-                value={formState.cableArea}
-                onChange={handleFormChange}
-                placeholder="例如: 4"
-                addon="mm²"
-            />
-            <SelectInput id="cec-color" label="颜色 (C)" value={formState.color} options={WHC_COLOR_OPTIONS} onChange={handleFormChange} />
-            {formState.color === 'C' && (
-              <TextInput
-                id="cec-customColor"
-                label="自定义颜色代码 (1-2个字母)"
-                value={formState.customColor}
-                onChange={handleFormChange}
-                placeholder="例如: P"
-                maxLength={2}
-              />
-            )}
-            <TextInput
-                id="cec-version"
-                label="版本号 (V)"
-                type="number"
-                value={formState.version}
-                onChange={handleFormChange}
-                placeholder="例如: 1"
-            />
+          )}
+          <TextInput
+            id="cec-version"
+            label="版本号 (V)"
+            type="number"
+            value={formState.version}
+            onChange={handleFormChange}
+            placeholder="例如: 1"
+          />
         </div>
       </section>
       <section className="bg-gray-50 p-6 rounded-lg flex flex-col border border-gray-200">
@@ -193,7 +193,7 @@ const CableEndCoverPanel: React.FC<{ initialState?: any }> = ({ initialState }) 
             </div>
             <div className="border-t border-orange-200 pt-3">
               <label htmlFor="cec-brand-input" className="text-xs font-semibold text-orange-500/80 block uppercase tracking-wider">品牌 (Brand)</label>
-              <input type="text" id="cec-brand-input" value={brand} onChange={(e) => setBrand(e.target.value)} className="text-lg bg-transparent focus:outline-none w-full p-0 font-bold font-mono"/>
+              <input type="text" id="cec-brand-input" value={brand} onChange={(e) => setBrand(e.target.value)} className="text-lg bg-transparent focus:outline-none w-full p-0 font-bold font-mono" />
             </div>
           </div>
           <button

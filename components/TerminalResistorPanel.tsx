@@ -115,11 +115,11 @@ const TerminalResistorPanel: React.FC<{ initialState?: any }> = ({ initialState 
   }, [formState, generateContent]);
 
   const handleAddToLibrary = () => {
-     if (permissionMode === 'view') {
-        alert('请切换到编辑模式以添加型号到库。');
-        return;
+    if (permissionMode === 'view') {
+      alert('请切换到编辑模式以添加型号到库。');
+      return;
     }
-     if (generatedName.includes('请输入')) {
+    if (generatedName.includes('请输入')) {
       alert('无法添加，请输入有效的电阻值。');
       return;
     }
@@ -169,7 +169,7 @@ const TerminalResistorPanel: React.FC<{ initialState?: any }> = ({ initialState 
             </div>
             <div className="border-t border-orange-200 pt-3">
               <label htmlFor="resistor-brand-input" className="text-xs font-semibold text-orange-500/80 block uppercase tracking-wider">品牌 (Brand)</label>
-              <input type="text" id="resistor-brand-input" value={brand} onChange={(e) => setBrand(e.target.value)} className="text-lg bg-transparent focus:outline-none w-full p-0 font-bold font-mono"/>
+              <input type="text" id="resistor-brand-input" value={brand} onChange={(e) => setBrand(e.target.value)} className="text-lg bg-transparent focus:outline-none w-full p-0 font-bold font-mono" />
             </div>
           </div>
           <button

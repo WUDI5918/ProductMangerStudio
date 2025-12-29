@@ -34,28 +34,28 @@ const SystemAccessoryPanel: React.FC<{ initialState?: any }> = ({ initialState }
   const { addToLibrary } = useLibrary();
   const { permissionMode } = usePermission();
   const { addToast } = useToast();
-  
+
   useEffect(() => {
     if (initialState) {
       setFormState(initialState);
     }
   }, [initialState]);
-  
+
   const handleFormChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const { id, value } = e.target;
     const key = id.replace('sa-', '');
     setFormState(prevState => ({ ...prevState, [key]: value }));
   };
-  
+
   const generateContent = useCallback(() => {
     const { accessoryType, length } = formState;
     const name = `SA-${accessoryType}-${length}`;
     setGeneratedName(name);
     let newProductName = '系统附件';
     if (accessoryType === 'C') {
-        newProductName = 'CAN电缆';
+      newProductName = 'CAN电缆';
     } else if (accessoryType === 'P') {
-        newProductName = '电源电缆';
+      newProductName = '电源电缆';
     }
     setProductName(newProductName);
     const dict = EXPLANATION_DICTIONARIES.systemAccessory;
@@ -73,8 +73,8 @@ const SystemAccessoryPanel: React.FC<{ initialState?: any }> = ({ initialState }
 
   const handleAddToLibrary = () => {
     if (permissionMode === 'view') {
-        addToast('请切换到编辑模式以添加型号到库。', 'info');
-        return;
+      addToast('请切换到编辑模式以添加型号到库。', 'info');
+      return;
     }
     addToLibrary({
       panelType: PanelType.SystemAccessory,
@@ -90,10 +90,10 @@ const SystemAccessoryPanel: React.FC<{ initialState?: any }> = ({ initialState }
       <section>
         <h1 className="text-2xl font-bold text-gray-800 pb-2 mb-6 border-b-2 border-orange-500 inline-block">系统附件配置</h1>
         <div className="space-y-4">
-          <SelectInput id="sa-accessoryType" label="附件类型" value={formState.accessoryType} options={[{value: 'C', label: 'CAN电缆'}, {value: 'P', label: '电源电缆'}]} onChange={handleFormChange} />
+          <SelectInput id="sa-accessoryType" label="附件类型" value={formState.accessoryType} options={[{ value: 'C', label: 'CAN电缆' }, { value: 'P', label: '电源电缆' }]} onChange={handleFormChange} />
           <div>
             <label htmlFor="sa-length" className="block text-sm font-medium text-gray-600 mb-1">长度 (mm)</label>
-            <input type="number" id="sa-length" value={formState.length} onChange={(e) => setFormState(prev => ({...prev, length: e.target.value}))} className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition duration-150 bg-white shadow-sm" />
+            <input type="number" id="sa-length" value={formState.length} onChange={(e) => setFormState(prev => ({ ...prev, length: e.target.value }))} className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition duration-150 bg-white shadow-sm" />
           </div>
         </div>
       </section>
@@ -120,7 +120,7 @@ const SystemAccessoryPanel: React.FC<{ initialState?: any }> = ({ initialState }
             </div>
             <div className="border-t border-orange-200 pt-3">
               <label htmlFor="io-brand-input" className="text-xs font-semibold text-orange-500/80 block uppercase tracking-wider">品牌 (Brand)</label>
-              <input type="text" id="io-brand-input" value={brand} onChange={(e) => setBrand(e.target.value)} className="text-lg bg-transparent focus:outline-none w-full p-0 font-bold font-mono"/>
+              <input type="text" id="io-brand-input" value={brand} onChange={(e) => setBrand(e.target.value)} className="text-lg bg-transparent focus:outline-none w-full p-0 font-bold font-mono" />
             </div>
           </div>
           <button

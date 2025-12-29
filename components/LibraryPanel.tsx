@@ -46,19 +46,19 @@ const LibraryPanel: React.FC<LibraryPanelProps> = ({ items, onView, setLibrary }
     ]);
 
     const csvString = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
-    
+
     const bom = '\uFEFF';
     const csvContent = bom + csvString;
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
-    
+
     const link = document.createElement("a");
     link.setAttribute("href", url);
     link.setAttribute("download", "产品型号库.csv");
     document.body.appendChild(link);
     link.click();
-    
+
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
   };
@@ -103,13 +103,13 @@ const LibraryPanel: React.FC<LibraryPanelProps> = ({ items, onView, setLibrary }
     const jsonString = JSON.stringify(items, null, 2);
     const blob = new Blob([jsonString], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
-    
+
     const link = document.createElement("a");
     link.setAttribute("href", url);
     link.setAttribute("download", "library.json");
     document.body.appendChild(link);
     link.click();
-    
+
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
   };
@@ -123,7 +123,7 @@ const LibraryPanel: React.FC<LibraryPanelProps> = ({ items, onView, setLibrary }
       try {
         const text = e.target?.result as string;
         const importedItems = JSON.parse(text) as LibraryItem[];
-        
+
         if (Array.isArray(importedItems) && importedItems.every(item => 'id' in item && 'generatedName' in item)) {
           setLibrary(importedItems);
           addToast('产品型号库已成功导入。', 'success');
@@ -138,14 +138,14 @@ const LibraryPanel: React.FC<LibraryPanelProps> = ({ items, onView, setLibrary }
     reader.readAsText(file, 'utf-8');
   };
 
-  
+
 
   return (
     <section>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold text-gray-800 pb-2 border-b-2 border-orange-500 inline-block">产品型号库</h1>
         <div className="flex gap-2">
-          
+
           <div className="relative" ref={menuRef}>
             <button
               onClick={() => setIsMenuOpen(!isMenuOpen)}
@@ -222,7 +222,7 @@ const LibraryPanel: React.FC<LibraryPanelProps> = ({ items, onView, setLibrary }
                   <td className="px-6 py-4 text-center space-x-2">
                     <button onClick={(e) => { e.stopPropagation(); onView(item); }} className="font-medium text-orange-600 hover:underline">查看</button>
                     {permissionMode === 'edit' && (
-                        <button onClick={(e) => { e.stopPropagation(); deleteFromLibrary(item.id); }} className="font-medium text-red-600 hover:underline">删除</button>
+                      <button onClick={(e) => { e.stopPropagation(); deleteFromLibrary(item.id); }} className="font-medium text-red-600 hover:underline">删除</button>
                     )}
                   </td>
                 </tr>

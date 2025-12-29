@@ -106,21 +106,21 @@ const DriverCardPanel: React.FC<{ initialState?: any }> = ({ initialState }) => 
           { label: '含Logo', value: getOptionLabel(DRIVER_LOGO_OPTIONS, logoInclude), code: logoInclude },
           { label: '电机品牌', value: getOptionLabel(currentMotorBrandOptions, motorBrand) + (formState.driveObject === 'E' && motorBrand === 'S' ? ' (适用于德玛、富兴、曼巴)' : ''), code: motorBrand },
           { label: finalOptionLabel, value: getOptionLabel(currentFinalOptions, finalOption), code: finalOption },
-        ].map(({label, value, code}) => (
+        ].map(({ label, value, code }) => (
           <li key={label} className="flex items-start"><strong className="w-24 shrink-0">{label}:</strong> <span>{value} ({code})</span></li>
         ))}
       </ul>
     );
   }, [formState, currentMotorBrandOptions, currentFinalOptions]);
-  
+
   useEffect(() => {
     generateContent();
   }, [formState, generateContent]);
-  
+
   const handleAddToLibrary = () => {
     if (permissionMode === 'view') {
-        alert('请切换到编辑模式以添加型号到库。');
-        return;
+      alert('请切换到编辑模式以添加型号到库。');
+      return;
     }
     addToLibrary({
       panelType: PanelType.DriverCard,
@@ -178,7 +178,7 @@ const DriverCardPanel: React.FC<{ initialState?: any }> = ({ initialState }) => 
             </div>
             <div className="border-t border-orange-200 pt-3">
               <label htmlFor="driver-brand-input" className="text-xs font-semibold text-orange-500/80 block uppercase tracking-wider">品牌 (Brand)</label>
-              <input type="text" id="driver-brand-input" value={brand} onChange={(e) => setBrand(e.target.value)} className="text-lg bg-transparent focus:outline-none w-full p-0 font-bold font-mono"/>
+              <input type="text" id="driver-brand-input" value={brand} onChange={(e) => setBrand(e.target.value)} className="text-lg bg-transparent focus:outline-none w-full p-0 font-bold font-mono" />
             </div>
           </div>
           <button

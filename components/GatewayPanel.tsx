@@ -82,12 +82,12 @@ const GatewayPanel: React.FC<{ initialState?: any }> = ({ initialState }) => {
     const dict = EXPLANATION_DICTIONARIES.gateway;
     let chipCode = '', networkInterfaceCode = '', interfacePartStr = '';
     if (protocol === 'PN') {
-        chipCode = hardwareConfig.substring(0, 1);
-        networkInterfaceCode = hardwareConfig.substring(1, 2);
-        interfacePartStr = hardwareConfig.substring(2);
+      chipCode = hardwareConfig.substring(0, 1);
+      networkInterfaceCode = hardwareConfig.substring(1, 2);
+      interfacePartStr = hardwareConfig.substring(2);
     } else {
-        networkInterfaceCode = hardwareConfig.substring(0, 1);
-        interfacePartStr = hardwareConfig.substring(1);
+      networkInterfaceCode = hardwareConfig.substring(0, 1);
+      interfacePartStr = hardwareConfig.substring(1);
     }
     setExplanation(
       <ul className="text-sm space-y-2">
@@ -107,15 +107,15 @@ const GatewayPanel: React.FC<{ initialState?: any }> = ({ initialState }) => {
       </ul>
     );
   }, [formState, hardwareConfig]);
-  
+
   useEffect(() => {
     generateContent();
   }, [formState, hardwareConfig, generateContent]);
 
   const handleAddToLibrary = () => {
     if (permissionMode === 'view') {
-        alert('请切换到编辑模式以添加型号到库。');
-        return;
+      alert('请切换到编辑模式以添加型号到库。');
+      return;
     }
     if (isError) {
       alert('无法添加，请先完成所有必填项。');
@@ -187,7 +187,7 @@ const GatewayPanel: React.FC<{ initialState?: any }> = ({ initialState }) => {
               </div>
               <div className="border-t border-orange-200 pt-3">
                 <label htmlFor="gateway-brand-input" className="text-xs font-semibold text-orange-500/80 block uppercase tracking-wider">品牌 (Brand)</label>
-                <input type="text" id="gateway-brand-input" value={brand} onChange={(e) => setBrand(e.target.value)} className="text-lg bg-transparent focus:outline-none w-full p-0 font-bold font-mono"/>
+                <input type="text" id="gateway-brand-input" value={brand} onChange={(e) => setBrand(e.target.value)} className="text-lg bg-transparent focus:outline-none w-full p-0 font-bold font-mono" />
               </div>
             </div>
           )}

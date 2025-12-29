@@ -130,7 +130,7 @@ const IoModulePanel: React.FC<{ initialState?: any }> = ({ initialState }) => {
       <section className="bg-gray-50 p-6 rounded-lg flex flex-col border border-gray-200">
         <div className="text-center mb-6">
           <IoModuleIcon className="w-10 h-10 mx-auto text-orange-500" />
-          <div className="text-base font-semibold mt-2 text-orange-600">IO模块管理中心</div>
+          <div className="text-base font-semibold mt-2 text-orange-600">IO模块命名系统</div>
         </div>
         <div className="flex-grow flex flex-col justify-center">
           <h2 className="text-xl font-bold text-gray-800 pb-2 mb-5 border-b-2 border-orange-500 inline-block">生成结果</h2>

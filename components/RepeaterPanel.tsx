@@ -42,7 +42,7 @@ const RepeaterPanel: React.FC<{ initialState?: any }> = ({ initialState }) => {
 
   const [inletWiringOptions, setInletWiringOptions] = useState<SelectOption[]>([]);
   const [outletWiringOptions, setOutletWiringOptions] = useState<SelectOption[]>([]);
-  
+
   useEffect(() => {
     if (initialState) {
       setFormState(initialState);
@@ -54,7 +54,7 @@ const RepeaterPanel: React.FC<{ initialState?: any }> = ({ initialState }) => {
     const key = id.replace('repeater-', '');
     setFormState(prevState => ({ ...prevState, [key]: value }));
   };
-  
+
   useEffect(() => {
     const { transferType } = formState;
     const config = REPEATER_WIRING_OPTIONS_MAP[transferType as keyof typeof REPEATER_WIRING_OPTIONS_MAP];
@@ -102,11 +102,11 @@ const RepeaterPanel: React.FC<{ initialState?: any }> = ({ initialState }) => {
   useEffect(() => {
     generateContent();
   }, [formState, generateContent]);
-  
+
   const handleAddToLibrary = () => {
     if (permissionMode === 'view') {
-        alert('请切换到编辑模式以添加型号到库。');
-        return;
+      alert('请切换到编辑模式以添加型号到库。');
+      return;
     }
     addToLibrary({
       panelType: PanelType.Repeater,
@@ -164,7 +164,7 @@ const RepeaterPanel: React.FC<{ initialState?: any }> = ({ initialState }) => {
             </div>
             <div className="border-t border-orange-200 pt-3">
               <label htmlFor="repeater-brand-input" className="text-xs font-semibold text-orange-500/80 block uppercase tracking-wider">品牌 (Brand)</label>
-              <input type="text" id="repeater-brand-input" value={brand} onChange={(e) => setBrand(e.target.value)} className="text-lg bg-transparent focus:outline-none w-full p-0 font-bold font-mono"/>
+              <input type="text" id="repeater-brand-input" value={brand} onChange={(e) => setBrand(e.target.value)} className="text-lg bg-transparent focus:outline-none w-full p-0 font-bold font-mono" />
             </div>
           </div>
           <button

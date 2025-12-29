@@ -1,6 +1,6 @@
 ## Project Overview
 
-This is a React-based web application called "Product Management Center". It is designed to help users generate product names based on a set of rules and options. The application features a variety of product categories, each with its own set of specific attributes that can be configured to generate a unique product name. It also includes a library to save and manage the generated product names.
+This is a React-based web application called "Product Naming System". It is designed to help users generate product names based on a set of rules and options. The application features a variety of product categories, each with its own set of specific attributes that can be configured to generate a unique product name. It also includes a library to save and manage the generated product names.
 
 The application is built with TypeScript, React, and Vite. It uses a component-based architecture, with different panels for each product category. The state of the application is managed using React hooks and context.
 

@@ -16,30 +16,31 @@ import LibraryPanel from './components/LibraryPanel.tsx';
 import { LibraryContext } from './context/LibraryContext.tsx';
 import { PermissionProvider, usePermission } from './context/PermissionContext.tsx';
 import PermissionModal from './components/PermissionModal.tsx';
-import { NamingIcon, LibraryIcon, LogoIcon, LockClosedIcon, LockOpenIcon, ChevronDownIcon, ElectricRollerIcon } from './components/Icons.tsx';
+import { NamingIcon, LibraryIcon, LogoIcon, LockClosedIcon, LockOpenIcon, ChevronDownIcon, ElectricRollerIcon, DatabaseIcon } from './components/Icons.tsx';
 import { ToastProvider, useToast } from './context/ToastContext.tsx';
+import DataCenterPanel from './components/DataCenterPanel.tsx';
+import { DataProvider } from './context/DataContext.tsx';
 
 const PermissionManager: React.FC = () => {
-    const { permissionMode } = usePermission();
-    const [isPermissionModalOpen, setPermissionModalOpen] = useState(false);
+  const { permissionMode } = usePermission();
+  const [isPermissionModalOpen, setPermissionModalOpen] = useState(false);
 
-    return (
-        <>
-            <button
-                onClick={() => setPermissionModalOpen(true)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-md font-semibold transition-colors duration-200 ${
-                    permissionMode === 'edit'
-                        ? 'bg-green-100 text-green-700 hover:bg-green-200'
-                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                }`}
-                aria-label="Manage permissions"
-            >
-                {permissionMode === 'edit' ? <LockOpenIcon /> : <LockClosedIcon />}
-                <span>{permissionMode === 'edit' ? '编辑模式' : '查看模式'}</span>
-            </button>
-            <PermissionModal isOpen={isPermissionModalOpen} onClose={() => setPermissionModalOpen(false)} />
-        </>
-    );
+  return (
+    <>
+      <button
+        onClick={() => setPermissionModalOpen(true)}
+        className={`flex items-center gap-2 px-4 py-2 rounded-md font-semibold transition-colors duration-200 ${permissionMode === 'edit'
+          ? 'bg-green-100 text-green-700 hover:bg-green-200'
+          : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+          }`}
+        aria-label="Manage permissions"
+      >
+        {permissionMode === 'edit' ? <LockOpenIcon /> : <LockClosedIcon />}
+        <span>{permissionMode === 'edit' ? '编辑模式' : '查看模式'}</span>
+      </button>
+      <PermissionModal isOpen={isPermissionModalOpen} onClose={() => setPermissionModalOpen(false)} />
+    </>
+  );
 };
 
 
@@ -57,7 +58,7 @@ const panelOrder = [
 ];
 
 const AppContent: React.FC = () => {
-  const [activeView, setActiveView] = useState<'naming' | 'library'>('naming');
+  const [activeView, setActiveView] = useState<'naming' | 'library' | 'datacenter'>('naming');
   const [activePanel, setActivePanel] = useState<PanelType>(PanelType.IoModule);
   const [library, setLibrary] = useState<LibraryItem[]>([]);
   const [initialState, setInitialState] = useState<any>(null);
@@ -95,8 +96,8 @@ const AppContent: React.FC = () => {
     setActivePanel(item.panelType);
     setInitialState(item.formState);
   };
-  
-  const handleNavClick = (view: 'naming' | 'library') => {
+
+  const handleNavClick = (view: 'naming' | 'library' | 'datacenter') => {
     setActiveView(view);
     if (view === 'naming') {
       setInitialState(null); // Reset initial state when switching to naming view
@@ -107,10 +108,10 @@ const AppContent: React.FC = () => {
     setActivePanel(panel);
     setInitialState(null); // Reset initial state when switching panels
   };
-  
+
   const toggleCategory = (label: string) => {
     setOpenCategories(prev =>
-        prev.includes(label) ? prev.filter(cat => cat !== label) : [...prev, label]
+      prev.includes(label) ? prev.filter(cat => cat !== label) : [...prev, label]
     );
   };
 
@@ -158,16 +159,16 @@ const AppContent: React.FC = () => {
     { type: 'panel', data: { type: PanelType.PowerBox, label: '电源箱', icon: <PowerBoxIcon className="h-5 w-5" /> } },
     { type: 'panel', data: { type: PanelType.ElectricRoller, label: '电动辊筒', icon: <ElectricRollerIcon className="h-5 w-5" /> } },
     {
-        type: 'category',
-        label: '系统附件',
-        icon: <SystemAccessoryIcon className="h-5 w-5" />,
-        panels: [
-            { type: PanelType.TerminalResistor, label: '末端电阻模块', icon: <TerminalResistorIcon className="h-5 w-5" /> },
-            { type: PanelType.WireHarnessClip, label: '梳线夹', icon: <WireHarnessClipIcon className="h-5 w-5" /> },
-            { type: PanelType.CableEndCover, label: '线缆终端护套', icon: <CableEndCoverIcon className="h-5 w-5" /> },
-            { type: PanelType.PushInRivet, label: '穿心膨胀铆钉', icon: <PushInRivetIcon className="h-5 w-5" /> },
-            { type: PanelType.SystemAccessory, label: '电缆', icon: <SystemAccessoryIcon className="h-5 w-5" /> },
-        ]
+      type: 'category',
+      label: '系统附件',
+      icon: <SystemAccessoryIcon className="h-5 w-5" />,
+      panels: [
+        { type: PanelType.TerminalResistor, label: '末端电阻模块', icon: <TerminalResistorIcon className="h-5 w-5" /> },
+        { type: PanelType.WireHarnessClip, label: '梳线夹', icon: <WireHarnessClipIcon className="h-5 w-5" /> },
+        { type: PanelType.CableEndCover, label: '线缆终端护套', icon: <CableEndCoverIcon className="h-5 w-5" /> },
+        { type: PanelType.PushInRivet, label: '穿心膨胀铆钉', icon: <PushInRivetIcon className="h-5 w-5" /> },
+        { type: PanelType.SystemAccessory, label: '电缆', icon: <SystemAccessoryIcon className="h-5 w-5" /> },
+      ]
     }
   ];
 
@@ -179,21 +180,20 @@ const AppContent: React.FC = () => {
           <header className="absolute top-0 left-0 right-0 bg-white shadow-md z-20 flex items-center justify-between px-6 py-2 h-16">
             <div className="flex items-center gap-4">
               <LogoIcon />
-              <h1 className="text-xl font-bold text-gray-800">产品管理中心</h1>
+              <h1 className="text-xl font-bold text-gray-800">产品型号命名系统</h1>
             </div>
             <nav className="flex items-center gap-2">
-              {(['naming', 'library'] as const).map(view => (
+              {(['naming', 'library', 'datacenter'] as const).map(view => (
                 <button
                   key={view}
                   onClick={() => handleNavClick(view)}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-md font-semibold transition-colors duration-200 ${
-                    activeView === view
-                      ? 'bg-orange-500 text-white shadow'
-                      : 'text-gray-600 hover:bg-gray-200'
-                  }`}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-md font-semibold transition-colors duration-200 ${activeView === view
+                    ? 'bg-orange-500 text-white shadow'
+                    : 'text-gray-600 hover:bg-gray-200'
+                    }`}
                 >
-                  {view === 'naming' ? <NamingIcon /> : <LibraryIcon />}
-                  {view === 'naming' ? '产品命名' : '产品型号库'}
+                  {view === 'naming' ? <NamingIcon /> : view === 'library' ? <LibraryIcon /> : <DatabaseIcon />}
+                  {view === 'naming' ? '产品命名' : view === 'library' ? '产品型号库' : '数据中心'}
                 </button>
               ))}
               <div className="w-px h-6 bg-gray-300 mx-2"></div>
@@ -215,11 +215,10 @@ const AppContent: React.FC = () => {
                           <li key={type}>
                             <button
                               onClick={() => handlePanelSwitch(type)}
-                              className={`w-full text-left flex items-center gap-3 px-3 py-3 rounded-lg font-medium transition-all duration-200 ${
-                                activePanel === type
-                                  ? 'bg-orange-100 text-orange-600'
-                                  : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'
-                              }`}
+                              className={`w-full text-left flex items-center gap-3 px-3 py-3 rounded-lg font-medium transition-all duration-200 ${activePanel === type
+                                ? 'bg-orange-100 text-orange-600'
+                                : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'
+                                }`}
                             >
                               {icon}
                               <span>{label}</span>
@@ -237,9 +236,8 @@ const AppContent: React.FC = () => {
                           <li key={label}>
                             <button
                               onClick={() => toggleCategory(label)}
-                              className={`w-full text-left flex items-center justify-between gap-3 px-3 py-3 rounded-lg font-medium transition-all duration-200 ${
-                                isCategoryActive ? 'bg-orange-100 text-orange-600' : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'
-                              }`}
+                              className={`w-full text-left flex items-center justify-between gap-3 px-3 py-3 rounded-lg font-medium transition-all duration-200 ${isCategoryActive ? 'bg-orange-100 text-orange-600' : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'
+                                }`}
                             >
                               <div className="flex items-center gap-3">
                                 {icon}
@@ -253,11 +251,10 @@ const AppContent: React.FC = () => {
                                   <li key={type}>
                                     <button
                                       onClick={() => handlePanelSwitch(type)}
-                                      className={`w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium transition-all duration-200 text-sm ${
-                                        activePanel === type
-                                          ? 'bg-orange-100 text-orange-600'
-                                          : 'text-gray-600 hover:bg-gray-100 hover:text-gray-800'
-                                      }`}
+                                      className={`w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium transition-all duration-200 text-sm ${activePanel === type
+                                        ? 'bg-orange-100 text-orange-600'
+                                        : 'text-gray-600 hover:bg-gray-100 hover:text-gray-800'
+                                        }`}
                                     >
                                       {icon}
                                       <span>{label}</span>
@@ -277,11 +274,13 @@ const AppContent: React.FC = () => {
             )}
 
             {/* Main Content */}
-            <main className={`flex-grow p-8 overflow-y-auto ${activeView === 'library' ? 'w-full' : ''}`}>
+            <main className={`flex-grow p-8 overflow-y-auto ${activeView === 'library' || activeView === 'datacenter' ? 'w-full' : ''}`}>
               {activeView === 'naming' ? (
                 renderPanel()
-              ) : (
+              ) : activeView === 'library' ? (
                 <LibraryPanel items={library} onView={handleViewItem} setLibrary={setLibrary} />
+              ) : (
+                <DataCenterPanel items={library} />
               )}
             </main>
           </div>
@@ -293,7 +292,9 @@ const AppContent: React.FC = () => {
 
 const App: React.FC = () => (
   <ToastProvider>
-    <AppContent />
+    <DataProvider>
+      <AppContent />
+    </DataProvider>
   </ToastProvider>
 );
 

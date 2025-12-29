@@ -79,8 +79,8 @@ const WireHarnessClipPanel: React.FC<{ initialState?: any }> = ({ initialState }
     const colorCode = color === 'C' ? customColor.toUpperCase() : color;
 
     const isInvalid = !cableCount || !wireCount || !wireArea || !color || !version ||
-                      !colorCode || Number(cableCount) <= 0 || Number(wireCount) <= 0 ||
-                      Number(wireArea) <= 0 || Number(version) <= 0;
+      !colorCode || Number(cableCount) <= 0 || Number(wireCount) <= 0 ||
+      Number(wireArea) <= 0 || Number(version) <= 0;
 
     if (isInvalid) {
       setGeneratedName('请输入所有有效的配置参数');
@@ -94,8 +94,8 @@ const WireHarnessClipPanel: React.FC<{ initialState?: any }> = ({ initialState }
     setProductName('梳线夹');
 
     const dict = EXPLANATION_DICTIONARIES.wireHarnessClip;
-    const colorExplanation = color === 'C' 
-      ? `自定义 (${colorCode})` 
+    const colorExplanation = color === 'C'
+      ? `自定义 (${colorCode})`
       : `${dict.color[color as keyof typeof dict.color]} (${colorCode})`;
 
     setExplanation(
@@ -115,8 +115,8 @@ const WireHarnessClipPanel: React.FC<{ initialState?: any }> = ({ initialState }
 
   const handleAddToLibrary = () => {
     if (permissionMode === 'view') {
-        alert('请切换到编辑模式以添加型号到库。');
-        return;
+      alert('请切换到编辑模式以添加型号到库。');
+      return;
     }
     if (generatedName.includes('请输入')) {
       alert('无法添加，请输入所有有效的配置参数。');
@@ -136,55 +136,55 @@ const WireHarnessClipPanel: React.FC<{ initialState?: any }> = ({ initialState }
       <section>
         <h1 className="text-2xl font-bold text-gray-800 pb-2 mb-6 border-b-2 border-orange-500 inline-block">梳线夹配置</h1>
         <div className="space-y-4">
+          <TextInput
+            id="whc-cableCount"
+            label="电缆数量 (N)"
+            type="number"
+            value={formState.cableCount}
+            onChange={handleFormChange}
+            placeholder="例如: 2"
+          />
+          <TextInput
+            id="whc-wireCount"
+            label="单根电缆内导线数量 (M)"
+            type="number"
+            value={formState.wireCount}
+            onChange={handleFormChange}
+            placeholder="例如: 2"
+          />
+          <TextInput
+            id="whc-wireArea"
+            label="导线截面积 (Y)"
+            type="number"
+            value={formState.wireArea}
+            onChange={handleFormChange}
+            placeholder="例如: 4"
+            addon="mm²"
+          />
+          <SelectInput id="whc-color" label="颜色 (C)" value={formState.color} options={WHC_COLOR_OPTIONS} onChange={handleFormChange} />
+          {formState.color === 'C' && (
             <TextInput
-                id="whc-cableCount"
-                label="电缆数量 (N)"
-                type="number"
-                value={formState.cableCount}
-                onChange={handleFormChange}
-                placeholder="例如: 2"
+              id="whc-customColor"
+              label="自定义颜色代码 (1-2个字母)"
+              value={formState.customColor}
+              onChange={handleFormChange}
+              placeholder="例如: P"
+              maxLength={2}
             />
-            <TextInput
-                id="whc-wireCount"
-                label="单根电缆内导线数量 (M)"
-                type="number"
-                value={formState.wireCount}
-                onChange={handleFormChange}
-                placeholder="例如: 2"
-            />
-            <TextInput
-                id="whc-wireArea"
-                label="导线截面积 (Y)"
-                type="number"
-                value={formState.wireArea}
-                onChange={handleFormChange}
-                placeholder="例如: 4"
-                addon="mm²"
-            />
-            <SelectInput id="whc-color" label="颜色 (C)" value={formState.color} options={WHC_COLOR_OPTIONS} onChange={handleFormChange} />
-            {formState.color === 'C' && (
-              <TextInput
-                id="whc-customColor"
-                label="自定义颜色代码 (1-2个字母)"
-                value={formState.customColor}
-                onChange={handleFormChange}
-                placeholder="例如: P"
-                maxLength={2}
-              />
-            )}
-            <TextInput
-                id="whc-version"
-                label="版本号 (V)"
-                type="number"
-                value={formState.version}
-                onChange={handleFormChange}
-                placeholder="例如: 1"
-            />
+          )}
+          <TextInput
+            id="whc-version"
+            label="版本号 (V)"
+            type="number"
+            value={formState.version}
+            onChange={handleFormChange}
+            placeholder="例如: 1"
+          />
         </div>
       </section>
       <section className="bg-gray-50 p-6 rounded-lg flex flex-col border border-gray-200">
         <div className="text-center mb-6">
-            <WireHarnessClipIcon className="w-10 h-10 mx-auto text-orange-500" />
+          <WireHarnessClipIcon className="w-10 h-10 mx-auto text-orange-500" />
           <div className="text-base font-semibold mt-2 text-orange-600">梳线夹命名系统</div>
         </div>
         <div className="flex-grow flex flex-col justify-center">
@@ -200,7 +200,7 @@ const WireHarnessClipPanel: React.FC<{ initialState?: any }> = ({ initialState }
             </div>
             <div className="border-t border-orange-200 pt-3">
               <label htmlFor="whc-brand-input" className="text-xs font-semibold text-orange-500/80 block uppercase tracking-wider">品牌 (Brand)</label>
-              <input type="text" id="whc-brand-input" value={brand} onChange={(e) => setBrand(e.target.value)} className="text-lg bg-transparent focus:outline-none w-full p-0 font-bold font-mono"/>
+              <input type="text" id="whc-brand-input" value={brand} onChange={(e) => setBrand(e.target.value)} className="text-lg bg-transparent focus:outline-none w-full p-0 font-bold font-mono" />
             </div>
           </div>
           <button

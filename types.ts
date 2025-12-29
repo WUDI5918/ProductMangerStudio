@@ -22,3 +22,21 @@ export interface LibraryItem {
   productName: string;
   brand: string;
 }
+
+export type FileCategory = 'manual' | 'guide' | '2d' | '3d' | 'attachment';
+
+export interface ProductFile {
+  id: string;
+  name: string;
+  category: FileCategory;
+  url: string;
+  format: string;
+  size: number;
+  uploadDate: string;
+  customLabel?: string;
+}
+
+export interface ProductData {
+  libraryItemId: string;
+  files: ProductFile[];
+}
