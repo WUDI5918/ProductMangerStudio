@@ -1,0 +1,300 @@
+import React, { useState, useEffect, useCallback, useMemo, useContext } from 'react';
+import { PanelType, LibraryItem } from './types.ts';
+import { IoModuleIcon, DriverCardIcon, GatewayIcon, RepeaterIcon, PowerBoxIcon, TerminalResistorIcon, WireHarnessClipIcon, CableEndCoverIcon, PushInRivetIcon, SystemAccessoryIcon } from './constants.tsx';
+import IoModulePanel from './components/IoModulePanel.tsx';
+import DriverCardPanel from './components/DriverCardPanel.tsx';
+import GatewayPanel from './components/GatewayPanel.tsx';
+import RepeaterPanel from './components/RepeaterPanel.tsx';
+import PowerBoxPanel from './components/PowerBoxPanel.tsx';
+import TerminalResistorPanel from './components/TerminalResistorPanel.tsx';
+import WireHarnessClipPanel from './components/WireHarnessClipPanel.tsx';
+import CableEndCoverPanel from './components/CableEndCoverPanel.tsx';
+import PushInRivetPanel from './components/PushInRivetPanel.tsx';
+import SystemAccessoryPanel from './components/SystemAccessoryPanel.tsx';
+import ElectricRollerPanel from './components/ElectricRollerPanel.tsx';
+import LibraryPanel from './components/LibraryPanel.tsx';
+import { LibraryContext } from './context/LibraryContext.tsx';
+import { PermissionProvider, usePermission } from './context/PermissionContext.tsx';
+import PermissionModal from './components/PermissionModal.tsx';
+import { NamingIcon, LibraryIcon, LogoIcon, LockClosedIcon, LockOpenIcon, ChevronDownIcon, ElectricRollerIcon } from './components/Icons.tsx';
+import { ToastProvider, useToast } from './context/ToastContext.tsx';
+
+const PermissionManager: React.FC = () => {
+    const { permissionMode } = usePermission();
+    const [isPermissionModalOpen, setPermissionModalOpen] = useState(false);
+
+    return (
+        <>
+            <button
+                onClick={() => setPermissionModalOpen(true)}
+                className={`flex items-center gap-2 px-4 py-2 rounded-md font-semibold transition-colors duration-200 ${
+                    permissionMode === 'edit'
+                        ? 'bg-green-100 text-green-700 hover:bg-green-200'
+                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                }`}
+                aria-label="Manage permissions"
+            >
+                {permissionMode === 'edit' ? <LockOpenIcon /> : <LockClosedIcon />}
+                <span>{permissionMode === 'edit' ? '编辑模式' : '查看模式'}</span>
+            </button>
+            <PermissionModal isOpen={isPermissionModalOpen} onClose={() => setPermissionModalOpen(false)} />
+        </>
+    );
+};
+
+
+const panelOrder = [
+  PanelType.IoModule,
+  PanelType.DriverCard,
+  PanelType.Gateway,
+  PanelType.Repeater,
+  PanelType.PowerBox,
+  PanelType.TerminalResistor,
+  PanelType.WireHarnessClip,
+  PanelType.CableEndCover,
+  PanelType.PushInRivet,
+  PanelType.SystemAccessory,
+];
+
+const AppContent: React.FC = () => {
+  const [activeView, setActiveView] = useState<'naming' | 'library'>('naming');
+  const [activePanel, setActivePanel] = useState<PanelType>(PanelType.IoModule);
+  const [library, setLibrary] = useState<LibraryItem[]>([]);
+  const [initialState, setInitialState] = useState<any>(null);
+  const [openCategories, setOpenCategories] = useState<string[]>(['系统附件']);
+  const { addToast } = useToast();
+
+  const addToLibrary = useCallback((item: Omit<LibraryItem, 'id'>) => {
+    if (library.some(existingItem => existingItem.generatedName === item.generatedName)) {
+      addToast('型号已存在，无需添加。', 'info');
+      return;
+    }
+    const newItem = { ...item, id: new Date().toISOString() };
+    setLibrary(prev => [...prev, newItem].sort((a, b) => panelOrder.indexOf(a.panelType) - panelOrder.indexOf(b.panelType)));
+    addToast(`${newItem.generatedName} 已成功添加到库中!`, 'success');
+  }, [library, addToast]);
+
+  const addMultipleToLibrary = useCallback((items: Omit<LibraryItem, 'id'>[]) => {
+    const newItems = items.filter(item => !library.some(existingItem => existingItem.generatedName === item.generatedName));
+    if (newItems.length === 0) {
+      addToast('所有导入的型号都已存在，无需添加。', 'info');
+      return;
+    }
+    const itemsWithIds = newItems.map(item => ({ ...item, id: new Date().toISOString() + Math.random() }));
+    setLibrary(prev => [...prev, ...itemsWithIds].sort((a, b) => panelOrder.indexOf(a.panelType) - panelOrder.indexOf(b.panelType)));
+    addToast(`${itemsWithIds.length} 个新型号已成功添加到库中!`, 'success');
+  }, [library, addToast]);
+
+  const deleteFromLibrary = useCallback((id: string) => {
+    setLibrary(library => library.filter(item => item.id !== id));
+    addToast('型号已从库中删除。', 'success');
+  }, [addToast]);
+
+  const handleViewItem = (item: LibraryItem) => {
+    setActiveView('naming');
+    setActivePanel(item.panelType);
+    setInitialState(item.formState);
+  };
+  
+  const handleNavClick = (view: 'naming' | 'library') => {
+    setActiveView(view);
+    if (view === 'naming') {
+      setInitialState(null); // Reset initial state when switching to naming view
+    }
+  };
+
+  const handlePanelSwitch = (panel: PanelType) => {
+    setActivePanel(panel);
+    setInitialState(null); // Reset initial state when switching panels
+  };
+  
+  const toggleCategory = (label: string) => {
+    setOpenCategories(prev =>
+        prev.includes(label) ? prev.filter(cat => cat !== label) : [...prev, label]
+    );
+  };
+
+  const renderPanel = () => {
+    const props = { initialState };
+    switch (activePanel) {
+      case PanelType.IoModule:
+        return <IoModulePanel {...props} />;
+      case PanelType.DriverCard:
+        return <DriverCardPanel {...props} />;
+      case PanelType.Gateway:
+        return <GatewayPanel {...props} />;
+      case PanelType.Repeater:
+        return <RepeaterPanel {...props} />;
+      case PanelType.PowerBox:
+        return <PowerBoxPanel {...props} />;
+      case PanelType.ElectricRoller:
+        return <ElectricRollerPanel {...props} />;
+      case PanelType.TerminalResistor:
+        return <TerminalResistorPanel {...props} />;
+      case PanelType.WireHarnessClip:
+        return <WireHarnessClipPanel {...props} />;
+      case PanelType.CableEndCover:
+        return <CableEndCoverPanel {...props} />;
+      case PanelType.PushInRivet:
+        return <PushInRivetPanel {...props} />;
+      case PanelType.SystemAccessory:
+        return <SystemAccessoryPanel {...props} />;
+      default:
+        return <IoModulePanel {...props} />;
+    }
+  };
+
+  const contextValue = useMemo(() => ({
+    addToLibrary,
+    addMultipleToLibrary,
+    deleteFromLibrary,
+  }), [addToLibrary, addMultipleToLibrary, deleteFromLibrary]);
+
+  const panelConfig = [
+    { type: 'panel', data: { type: PanelType.IoModule, label: 'IO模块', icon: <IoModuleIcon className="h-5 w-5" /> } },
+    { type: 'panel', data: { type: PanelType.DriverCard, label: '驱动卡', icon: <DriverCardIcon className="h-5 w-5" /> } },
+    { type: 'panel', data: { type: PanelType.Gateway, label: '网关', icon: <GatewayIcon className="h-5 w-5" /> } },
+    { type: 'panel', data: { type: PanelType.Repeater, label: '中继器', icon: <RepeaterIcon className="h-5 w-5" /> } },
+    { type: 'panel', data: { type: PanelType.PowerBox, label: '电源箱', icon: <PowerBoxIcon className="h-5 w-5" /> } },
+    { type: 'panel', data: { type: PanelType.ElectricRoller, label: '电动辊筒', icon: <ElectricRollerIcon className="h-5 w-5" /> } },
+    {
+        type: 'category',
+        label: '系统附件',
+        icon: <SystemAccessoryIcon className="h-5 w-5" />,
+        panels: [
+            { type: PanelType.TerminalResistor, label: '末端电阻模块', icon: <TerminalResistorIcon className="h-5 w-5" /> },
+            { type: PanelType.WireHarnessClip, label: '梳线夹', icon: <WireHarnessClipIcon className="h-5 w-5" /> },
+            { type: PanelType.CableEndCover, label: '线缆终端护套', icon: <CableEndCoverIcon className="h-5 w-5" /> },
+            { type: PanelType.PushInRivet, label: '穿心膨胀铆钉', icon: <PushInRivetIcon className="h-5 w-5" /> },
+            { type: PanelType.SystemAccessory, label: '电缆', icon: <SystemAccessoryIcon className="h-5 w-5" /> },
+        ]
+    }
+  ];
+
+  return (
+    <LibraryContext.Provider value={contextValue}>
+      <PermissionProvider>
+        <div className="flex h-screen bg-gray-100 font-sans">
+          {/* Header */}
+          <header className="absolute top-0 left-0 right-0 bg-white shadow-md z-20 flex items-center justify-between px-6 py-2 h-16">
+            <div className="flex items-center gap-4">
+              <LogoIcon />
+              <h1 className="text-xl font-bold text-gray-800">产品管理中心</h1>
+            </div>
+            <nav className="flex items-center gap-2">
+              {(['naming', 'library'] as const).map(view => (
+                <button
+                  key={view}
+                  onClick={() => handleNavClick(view)}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-md font-semibold transition-colors duration-200 ${
+                    activeView === view
+                      ? 'bg-orange-500 text-white shadow'
+                      : 'text-gray-600 hover:bg-gray-200'
+                  }`}
+                >
+                  {view === 'naming' ? <NamingIcon /> : <LibraryIcon />}
+                  {view === 'naming' ? '产品命名' : '产品型号库'}
+                </button>
+              ))}
+              <div className="w-px h-6 bg-gray-300 mx-2"></div>
+              <PermissionManager />
+            </nav>
+          </header>
+
+          <div className="flex w-full pt-16">
+            {/* Sidebar */}
+            {activeView === 'naming' && (
+              <aside className="w-64 bg-white shadow-lg flex-shrink-0">
+                <nav className="p-4">
+                  <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3 px-2">产品类型</h2>
+                  <ul className="space-y-1">
+                    {panelConfig.map((item) => {
+                      if (item.type === 'panel') {
+                        const { type, label, icon } = item.data;
+                        return (
+                          <li key={type}>
+                            <button
+                              onClick={() => handlePanelSwitch(type)}
+                              className={`w-full text-left flex items-center gap-3 px-3 py-3 rounded-lg font-medium transition-all duration-200 ${
+                                activePanel === type
+                                  ? 'bg-orange-100 text-orange-600'
+                                  : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'
+                              }`}
+                            >
+                              {icon}
+                              <span>{label}</span>
+                            </button>
+                          </li>
+                        );
+                      }
+
+                      if (item.type === 'category') {
+                        const { label, icon, panels } = item;
+                        const isOpen = openCategories.includes(label);
+                        const isCategoryActive = panels.some(p => p.type === activePanel);
+
+                        return (
+                          <li key={label}>
+                            <button
+                              onClick={() => toggleCategory(label)}
+                              className={`w-full text-left flex items-center justify-between gap-3 px-3 py-3 rounded-lg font-medium transition-all duration-200 ${
+                                isCategoryActive ? 'bg-orange-100 text-orange-600' : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'
+                              }`}
+                            >
+                              <div className="flex items-center gap-3">
+                                {icon}
+                                <span>{label}</span>
+                              </div>
+                              <ChevronDownIcon />
+                            </button>
+                            {isOpen && (
+                              <ul className="pl-4 pt-2 space-y-1">
+                                {panels.map(({ type, label, icon }) => (
+                                  <li key={type}>
+                                    <button
+                                      onClick={() => handlePanelSwitch(type)}
+                                      className={`w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium transition-all duration-200 text-sm ${
+                                        activePanel === type
+                                          ? 'bg-orange-100 text-orange-600'
+                                          : 'text-gray-600 hover:bg-gray-100 hover:text-gray-800'
+                                      }`}
+                                    >
+                                      {icon}
+                                      <span>{label}</span>
+                                    </button>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </li>
+                        );
+                      }
+                      return null;
+                    })}
+                  </ul>
+                </nav>
+              </aside>
+            )}
+
+            {/* Main Content */}
+            <main className={`flex-grow p-8 overflow-y-auto ${activeView === 'library' ? 'w-full' : ''}`}>
+              {activeView === 'naming' ? (
+                renderPanel()
+              ) : (
+                <LibraryPanel items={library} onView={handleViewItem} setLibrary={setLibrary} />
+              )}
+            </main>
+          </div>
+        </div>
+      </PermissionProvider>
+    </LibraryContext.Provider>
+  );
+};
+
+const App: React.FC = () => (
+  <ToastProvider>
+    <AppContent />
+  </ToastProvider>
+);
+
+export default App;

@@ -1,0 +1,484 @@
+[
+  {
+    "generatedName": "PPP-I2RP-O2TC",
+    "productName": "输入输出模块",
+    "brand": "济南威图",
+    "panelType": "io-module",
+    "formState": {
+      "commInterface": "P",
+      "powerInterface": "P",
+      "material": "P",
+      "diCount": "2",
+      "diType": "R",
+      "diPower": "P",
+      "doCount": "2",
+      "doType": "T",
+      "doPower": "C"
+    },
+    "id": "2025-10-11T07:44:05.320Z0.8967855037216876"
+  },
+  {
+    "generatedName": "TTM-I4TC-O4TC",
+    "productName": "输入输出模块",
+    "brand": "金盏",
+    "panelType": "io-module",
+    "formState": {
+      "commInterface": "T",
+      "powerInterface": "T",
+      "material": "M",
+      "diCount": "4",
+      "diType": "T",
+      "diPower": "C",
+      "doCount": "4",
+      "doType": "T",
+      "doPower": "C"
+    },
+    "id": "2025-10-11T07:44:05.320Z0.2786039171549767"
+  },
+  {
+    "generatedName": "TTM-I7TC-O0NA",
+    "productName": "输入模块",
+    "brand": "金盏",
+    "panelType": "io-module",
+    "formState": {
+      "commInterface": "T",
+      "powerInterface": "T",
+      "material": "M",
+      "diCount": "7",
+      "diType": "T",
+      "diPower": "C",
+      "doCount": "0"
+    },
+    "id": "2025-10-11T07:44:05.320Z0.35400628688759994"
+  },
+  {
+    "generatedName": "PD400-CMNC111-SPN",
+    "productName": "一拖一驱动卡",
+    "brand": "济南威图",
+    "panelType": "driver-card",
+    "formState": {
+      "cardType": "P",
+      "driveType": "D",
+      "power": "400",
+      "powerInterface": "C",
+      "photoInterface": "M",
+      "controlType": "C",
+      "driveCount": "1",
+      "protectionLevel": "1",
+      "logoInclude": "1",
+      "driveObject": "I",
+      "motorBrand": "SP",
+      "finalOption": "N"
+    },
+    "id": "2025-10-11T07:44:05.319Z0.4346346160487581"
+  },
+  {
+    "generatedName": "BD050-JREC111-S0",
+    "productName": "一拖一驱动卡",
+    "brand": "济南威图",
+    "panelType": "driver-card",
+    "formState": {
+      "cardType": "B",
+      "driveType": "D",
+      "power": "050",
+      "powerInterface": "J",
+      "photoInterface": "R",
+      "controlType": "C",
+      "driveCount": "1",
+      "protectionLevel": "1",
+      "logoInclude": "1",
+      "driveObject": "E",
+      "motorBrand": "S",
+      "finalOption": "0"
+    },
+    "id": "2025-10-11T07:44:05.320Z0.31707120890841234"
+  },
+  {
+    "generatedName": "BD050-JREC111-S1",
+    "productName": "一拖一驱动卡",
+    "brand": "济南威图",
+    "panelType": "driver-card",
+    "formState": {
+      "cardType": "B",
+      "driveType": "D",
+      "power": "050",
+      "powerInterface": "J",
+      "photoInterface": "R",
+      "controlType": "C",
+      "driveCount": "1",
+      "protectionLevel": "1",
+      "logoInclude": "1",
+      "driveObject": "E",
+      "motorBrand": "S",
+      "finalOption": "1"
+    },
+    "id": "2025-10-11T07:44:05.320Z0.6911938854567037"
+  },
+  {
+    "generatedName": "BD050-JREC110-S0",
+    "productName": "一拖一驱动卡",
+    "brand": "济南威图",
+    "panelType": "driver-card",
+    "formState": {
+      "cardType": "B",
+      "driveType": "D",
+      "power": "050",
+      "powerInterface": "J",
+      "photoInterface": "R",
+      "controlType": "C",
+      "driveCount": "1",
+      "protectionLevel": "1",
+      "logoInclude": "0",
+      "driveObject": "E",
+      "motorBrand": "S",
+      "finalOption": "0"
+    },
+    "id": "2025-10-11T07:44:05.320Z0.2142984676278441"
+  },
+  {
+    "generatedName": "BD050-JREC110-S1",
+    "productName": "一拖一驱动卡",
+    "brand": "济南威图",
+    "panelType": "driver-card",
+    "formState": {
+      "cardType": "B",
+      "driveType": "D",
+      "power": "050",
+      "powerInterface": "J",
+      "photoInterface": "R",
+      "controlType": "C",
+      "driveCount": "1",
+      "protectionLevel": "1",
+      "logoInclude": "0",
+      "driveObject": "E",
+      "motorBrand": "S",
+      "finalOption": "1"
+    },
+    "id": "2025-10-11T07:44:05.320Z0.08511621686233573"
+  },
+  {
+    "generatedName": "BD050-JREC111-T0",
+    "productName": "一拖一驱动卡",
+    "brand": "济南威图",
+    "panelType": "driver-card",
+    "formState": {
+      "cardType": "B",
+      "driveType": "D",
+      "power": "050",
+      "powerInterface": "J",
+      "photoInterface": "R",
+      "controlType": "C",
+      "driveCount": "1",
+      "protectionLevel": "1",
+      "logoInclude": "1",
+      "driveObject": "E",
+      "motorBrand": "T",
+      "finalOption": "0"
+    },
+    "id": "2025-10-11T07:44:05.320Z0.9134436597834008"
+  },
+  {
+    "generatedName": "BD050-JREC111-T1",
+    "productName": "一拖一驱动卡",
+    "brand": "济南威图",
+    "panelType": "driver-card",
+    "formState": {
+      "cardType": "B",
+      "driveType": "D",
+      "power": "050",
+      "powerInterface": "J",
+      "photoInterface": "R",
+      "controlType": "C",
+      "driveCount": "1",
+      "protectionLevel": "1",
+      "logoInclude": "1",
+      "driveObject": "E",
+      "motorBrand": "T",
+      "finalOption": "1"
+    },
+    "id": "2025-10-11T07:44:05.320Z0.4918343433927924"
+  },
+  {
+    "generatedName": "BD050-JREC111-P0",
+    "productName": "一拖一驱动卡",
+    "brand": "济南威图",
+    "panelType": "driver-card",
+    "formState": {
+      "cardType": "B",
+      "driveType": "D",
+      "power": "050",
+      "powerInterface": "J",
+      "photoInterface": "R",
+      "controlType": "C",
+      "driveCount": "1",
+      "protectionLevel": "1",
+      "logoInclude": "1",
+      "driveObject": "E",
+      "motorBrand": "P",
+      "finalOption": "0"
+    },
+    "id": "2025-10-11T07:44:05.320Z0.22128923824045754"
+  },
+  {
+    "generatedName": "BD050-JREC111-P1",
+    "productName": "一拖一驱动卡",
+    "brand": "济南威图",
+    "panelType": "driver-card",
+    "formState": {
+      "cardType": "B",
+      "driveType": "D",
+      "power": "050",
+      "powerInterface": "J",
+      "photoInterface": "R",
+      "controlType": "C",
+      "driveCount": "1",
+      "protectionLevel": "1",
+      "logoInclude": "1",
+      "driveObject": "E",
+      "motorBrand": "P",
+      "finalOption": "1"
+    },
+    "id": "2025-10-11T07:44:05.320Z0.6766198391684829"
+  },
+  {
+    "generatedName": "BD050-JREC111-Y0",
+    "productName": "一拖一驱动卡",
+    "brand": "济南威图",
+    "panelType": "driver-card",
+    "formState": {
+      "cardType": "B",
+      "driveType": "D",
+      "power": "050",
+      "powerInterface": "J",
+      "photoInterface": "R",
+      "controlType": "C",
+      "driveCount": "1",
+      "protectionLevel": "1",
+      "logoInclude": "1",
+      "driveObject": "E",
+      "motorBrand": "Y",
+      "finalOption": "0"
+    },
+    "id": "2025-10-11T07:44:05.320Z0.6898174393893923"
+  },
+  {
+    "generatedName": "BD050-JREC211-S0",
+    "productName": "一拖二驱动卡",
+    "brand": "济南威图",
+    "panelType": "driver-card",
+    "formState": {
+      "cardType": "B",
+      "driveType": "D",
+      "power": "050",
+      "powerInterface": "J",
+      "photoInterface": "R",
+      "controlType": "C",
+      "driveCount": "2",
+      "protectionLevel": "1",
+      "logoInclude": "1",
+      "driveObject": "E",
+      "motorBrand": "S",
+      "finalOption": "0"
+    },
+    "id": "2025-10-11T07:44:05.320Z0.818682646473835"
+  },
+  {
+    "generatedName": "BD050-JREC121-S0",
+    "productName": "一拖一驱动卡",
+    "brand": "济南威图",
+    "panelType": "driver-card",
+    "formState": {
+      "cardType": "B",
+      "driveType": "D",
+      "power": "050",
+      "powerInterface": "J",
+      "photoInterface": "R",
+      "controlType": "C",
+      "driveCount": "1",
+      "protectionLevel": "2",
+      "logoInclude": "1",
+      "driveObject": "E",
+      "motorBrand": "S",
+      "finalOption": "0"
+    },
+    "id": "2025-10-11T07:44:05.320Z0.13445714274933718"
+  },
+  {
+    "generatedName": "BD050-JREC111-S2",
+    "productName": "一拖一驱动卡",
+    "brand": "济南威图",
+    "panelType": "driver-card",
+    "formState": {
+      "cardType": "B",
+      "driveType": "D",
+      "power": "050",
+      "powerInterface": "J",
+      "photoInterface": "R",
+      "controlType": "C",
+      "driveCount": "1",
+      "protectionLevel": "1",
+      "logoInclude": "1",
+      "driveObject": "E",
+      "motorBrand": "S",
+      "finalOption": "2"
+    },
+    "id": "2025-10-11T07:44:05.320Z0.1964463953684592"
+  },
+  {
+    "generatedName": "BD050-CMEC111-S0",
+    "productName": "一拖一驱动卡",
+    "brand": "济南威图",
+    "panelType": "driver-card",
+    "formState": {
+      "cardType": "B",
+      "driveType": "D",
+      "power": "050",
+      "powerInterface": "C",
+      "photoInterface": "M",
+      "controlType": "C",
+      "driveCount": "1",
+      "protectionLevel": "1",
+      "logoInclude": "1",
+      "driveObject": "E",
+      "motorBrand": "S",
+      "finalOption": "0"
+    },
+    "id": "2025-10-11T07:44:05.320Z0.2735646629442757"
+  },
+  {
+    "panelType": "gateway",
+    "formState": {
+      "protocol": "PN",
+      "chip": "N",
+      "networkInterface": "M",
+      "sameInterfaceCheck": true,
+      "sharedConnector": "M",
+      "powerConnector": "",
+      "canConnector": "",
+      "canProtocol": "CO"
+    },
+    "generatedName": "PN-NMM-CO",
+    "productName": "PN-CAN网关盒",
+    "brand": "济南威图",
+    "id": "2025-10-11T07:48:11.471Z"
+  },
+  {
+    "generatedName": "RM1-IPP-OTP32A",
+    "productName": "扁圆中继模块",
+    "brand": "济南威图",
+    "panelType": "repeater",
+    "formState": {
+      "usageScenario": "M",
+      "transferType": "1",
+      "inletWiring": "P",
+      "inletFunction": "P",
+      "outletWiring": "T",
+      "outletFunction": "P",
+      "currentRating": "32A"
+    },
+    "id": "2025-10-11T07:44:05.320Z0.9440735718347364"
+  },
+  {
+    "generatedName": "RS1-IPB-OTB15A",
+    "productName": "扁圆中继模块",
+    "brand": "济南威图",
+    "panelType": "repeater",
+    "formState": {
+      "usageScenario": "S",
+      "transferType": "1",
+      "inletWiring": "P",
+      "inletFunction": "B",
+      "outletWiring": "T",
+      "outletFunction": "B",
+      "currentRating": "15A"
+    },
+    "id": "2025-10-11T07:44:05.320Z0.4302738521993006"
+  },
+  {
+    "generatedName": "RM3-IPB-OPB15A",
+    "productName": "扁平中继模块",
+    "brand": "济南威图",
+    "panelType": "repeater",
+    "formState": {
+      "usageScenario": "M",
+      "transferType": "3",
+      "inletWiring": "P",
+      "inletFunction": "B",
+      "outletWiring": "P",
+      "outletFunction": "B",
+      "currentRating": "15A"
+    },
+    "id": "2025-10-11T07:44:05.320Z0.564356453689972"
+  },
+  {
+    "generatedName": "PHW-21F-4875DF",
+    "productName": "电源箱",
+    "brand": "济南威图",
+    "panelType": "power-box",
+    "formState": {
+      "cellEnabled": "1",
+      "cellBrand": "HW",
+      "customCellBrandCode": "",
+      "inputVoltage": "2",
+      "logicPower": "1",
+      "inputConnector": "F",
+      "outputVoltage": "48",
+      "outputCurrent": "75",
+      "outputChannel": "D",
+      "outputConnector": "F"
+    },
+    "id": "2025-10-11T07:44:05.320Z0.6820509996822516"
+  },
+  {
+    "panelType": "terminal-resistor",
+    "formState": {
+      "connectorType": "P",
+      "resistance": "120",
+      "mSpec": "M8"
+    },
+    "generatedName": "ER-P120Ω",
+    "productName": "末端电阻模块",
+    "brand": "济南威图",
+    "id": "2025-10-11T07:48:31.943Z"
+  },
+  {
+    "panelType": "wire-harness-clip",
+    "formState": {
+      "cableCount": "2",
+      "wireCount": "2",
+      "wireArea": "4",
+      "color": "B",
+      "customColor": "",
+      "version": "1"
+    },
+    "generatedName": "WHC-2*(2*4mm²)-B1",
+    "productName": "梳线夹",
+    "brand": "济南威图",
+    "id": "2025-10-11T07:48:39.223Z"
+  },
+  {
+    "panelType": "cable-end-cover",
+    "formState": {
+      "cableType": "RI",
+      "cableCount": "2",
+      "cableArea": "4",
+      "color": "B",
+      "customColor": "",
+      "version": "1"
+    },
+    "generatedName": "CEC-RI-2*4mm²-B1",
+    "productName": "线缆终端护套",
+    "brand": "济南威图",
+    "id": "2025-10-11T07:48:46.287Z"
+  },
+  {
+    "panelType": "push-in-rivet",
+    "formState": {
+      "holeDiameter": "10"
+    },
+    "generatedName": "PZMD-10",
+    "productName": "穿心膨胀铆钉",
+    "brand": "济南威图",
+    "id": "2025-10-11T07:48:49.847Z"
+  }
+]
