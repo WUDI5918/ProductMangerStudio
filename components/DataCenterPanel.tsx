@@ -1,17 +1,18 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useData } from '../context/DataContext.tsx';
 import { useLibrary } from '../context/LibraryContext.tsx';
-import { LibraryItem, ProductFile, FileCategory } from '../types.ts';
-import { FileText, Image, Box, Paperclip, Upload, Trash2, Eye, Search, Edit2, Check, ExternalLink, Table2, ChevronDown, ChevronRight } from 'lucide-react';
+import { LibraryItem, ProductFile, FileCategory, CustomComponent, CustomComponentField } from '../types.ts';
+import { FileText, Image, Box, Paperclip, Upload, Trash2, Eye, Search, Edit2, Check, ExternalLink, Table2, ChevronDown, ChevronRight, Cpu, Plus, X, Settings } from 'lucide-react';
 import ThreeDViewer from './ThreeDViewer.tsx';
 import { DatabaseIcon } from './Icons.tsx';
 import * as XLSX from 'xlsx';
+import { v4 as uuidv4 } from 'uuid';
 
 interface DataCenterPanelProps {
     items: LibraryItem[];
 }
 
-const TABS: { id: FileCategory; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+const FILE_TABS: { id: FileCategory; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: 'manual', label: '产品手册', icon: FileText },
     { id: 'guide', label: '指导手册', icon: FileText },
     { id: '2d', label: '2D图纸', icon: Image },
@@ -26,8 +27,8 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
     const [selectedItemId, setSelectedItemId] = useState<string | null>(() => {
         return localStorage.getItem('dc_selectedItemId') || (items.length > 0 ? items[0].id : null);
     });
-    const [activeTab, setActiveTab] = useState<FileCategory>(() => {
-        return (localStorage.getItem('dc_activeTab') as FileCategory) || 'manual';
+    const [activeTab, setActiveTab] = useState<string>(() => {
+        return (localStorage.getItem('dc_activeTab')) || 'manual';
     });
     const [searchTerm, setSearchTerm] = useState(() => {
         return localStorage.getItem('dc_searchTerm') || '';
@@ -49,6 +50,9 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
         return saved && saved !== '' ? saved : null;
     });
     const [isBomCollapsed, setIsBomCollapsed] = useState(() => localStorage.getItem('dc_isBomCollapsed') === 'true');
+
+    // Custom Components Modal state
+    const [showComponentsModal, setShowComponentsModal] = useState(false);
 
     useEffect(() => {
         if (selectedItemId) {
@@ -210,6 +214,29 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
         return files.filter(f => f.category === activeTab);
     }, [files, activeTab]);
 
+    // Dynamic Tabs from Custom Components
+    const dynamicTabs = useMemo(() => {
+        if (!selectedItem.customComponents) return FILE_TABS;
+
+        const componentTabs = Array.from(new Set(selectedItem.customComponents
+            .map(c => c.tabName)
+            .filter((name): name is string => !!name)
+        )).map(name => ({
+            id: `comp_${name}`,
+            label: name,
+            icon: Cpu,
+            isComponent: true
+        }));
+
+        return [...FILE_TABS, ...componentTabs];
+    }, [selectedItem.customComponents]);
+
+    const activeComponents = useMemo(() => {
+        if (!activeTab.startsWith('comp_')) return [];
+        const tabName = activeTab.replace('comp_', '');
+        return selectedItem.customComponents?.filter(c => c.tabName === tabName) || [];
+    }, [selectedItem.customComponents, activeTab]);
+
     const previewImages = useMemo(() => {
         return files.filter(f => f.category === '2d' && ['png', 'jpg', 'jpeg', 'svg'].includes(f.format));
     }, [files]);
@@ -224,7 +251,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
             const newFile: ProductFile = {
                 id: Date.now().toString(),
                 name: file.name,
-                category: activeTab,
+                category: activeTab as FileCategory,
                 url: result,
                 format: file.name.split('.').pop()?.toLowerCase() || '',
                 size: file.size,
@@ -391,15 +418,24 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                             </div>
                                         </div>
 
-                                        {!isEditing && (
+                                        <div className="flex items-center gap-2">
                                             <button
-                                                onClick={() => setIsEditing(true)}
-                                                className="p-2 text-gray-400 hover:text-orange-500 hover:bg-orange-50 rounded-full transition-all"
-                                                title="编辑产品信息"
+                                                onClick={() => setShowComponentsModal(true)}
+                                                className="p-2 text-gray-400 hover:text-blue-500 hover:bg-blue-50 rounded-full transition-all"
+                                                title="配置自定义组件"
                                             >
-                                                <Edit2 className="h-6 w-6" />
+                                                <Settings className="h-6 w-6" />
                                             </button>
-                                        )}
+                                            {!isEditing && (
+                                                <button
+                                                    onClick={() => setIsEditing(true)}
+                                                    className="p-2 text-gray-400 hover:text-orange-500 hover:bg-orange-50 rounded-full transition-all"
+                                                    title="编辑产品信息"
+                                                >
+                                                    <Edit2 className="h-6 w-6" />
+                                                </button>
+                                            )}
+                                        </div>
                                     </div>
 
                                     {/* Editable Area */}
@@ -454,12 +490,12 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                         </div>
 
                         {/* Tabs */}
-                        <div className="flex border-b border-gray-200 bg-gray-50 px-6">
-                            {TABS.map(tab => (
+                        <div className="flex border-b border-gray-200 bg-gray-50 px-6 overflow-x-auto">
+                            {dynamicTabs.map(tab => (
                                 <button
                                     key={tab.id}
                                     onClick={() => { setActiveTab(tab.id); setPreviewFile(null); }}
-                                    className={`flex items-center gap-2 px-6 py-3 border-b-2 text-sm font-medium transition-colors ${activeTab === tab.id
+                                    className={`flex items-center gap-2 px-6 py-3 border-b-2 text-sm font-medium transition-colors whitespace-nowrap ${activeTab === tab.id
                                         ? 'border-orange-500 text-orange-600 bg-white'
                                         : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-100'
                                         }`}
@@ -474,26 +510,52 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                         <div className="flex-grow p-6 overflow-y-auto bg-gray-50/50">
                             {/* Upload Section Header */}
                             <div className="mb-6 flex justify-between items-center">
-                                <h3 className="text-lg font-semibold text-gray-800">{TABS.find(t => t.id === activeTab)?.label}列表</h3>
-                                <label className="flex items-center gap-2 px-4 py-2 bg-orange-500 text-white rounded-md hover:bg-orange-600 cursor-pointer transition-colors shadow-sm">
-                                    <Upload className="h-4 w-4" />
-                                    <span>上传文件</span>
-                                    <input
-                                        type="file"
-                                        className="hidden"
-                                        onChange={handleFileUpload}
-                                        accept={(() => {
-                                            if (activeTab === '3d') return '.glb,.gltf,.stp,.step';
-                                            if (activeTab === '2d') return '.png,.jpg,.svg,.dwg,.dxf,.pdf';
-                                            if (activeTab === 'bom') return '.xlsx,.xls,.csv';
-                                            return '*';
-                                        })()}
-                                    />
-                                </label>
+                                <h3 className="text-lg font-semibold text-gray-800">{dynamicTabs.find(t => t.id === activeTab)?.label}列表</h3>
+                                {!activeTab.startsWith('comp_') && (
+                                    <label className="flex items-center gap-2 px-4 py-2 bg-orange-500 text-white rounded-md hover:bg-orange-600 cursor-pointer transition-colors shadow-sm">
+                                        <Upload className="h-4 w-4" />
+                                        <span>上传文件</span>
+                                        <input
+                                            type="file"
+                                            className="hidden"
+                                            onChange={handleFileUpload}
+                                            accept={(() => {
+                                                if (activeTab === '3d') return '.glb,.gltf,.stp,.step';
+                                                if (activeTab === '2d') return '.png,.jpg,.svg,.dwg,.dxf,.pdf';
+                                                if (activeTab === 'bom') return '.xlsx,.xls,.csv';
+                                                return '*';
+                                            })()}
+                                        />
+                                    </label>
+                                )}
                             </div>
 
-                            {/* Main Content: BOM or Files Grid */}
-                            {activeTab === 'bom' ? (
+                            {/* Render logic based on tab type */}
+                            {activeTab.startsWith('comp_') ? (
+                                <div className="space-y-6">
+                                    {activeComponents.map((comp) => (
+                                        <div key={comp.id} className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+                                            <div className="bg-gray-50 px-6 py-3 border-b border-gray-100 font-bold text-gray-800 flex items-center gap-2">
+                                                <Cpu className="h-4 w-4 text-blue-500" />
+                                                {comp.name}
+                                            </div>
+                                            <div className="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                                {comp.fields.map((field) => (
+                                                    <div key={field.id} className="flex flex-col gap-1">
+                                                        <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">{field.key}</span>
+                                                        <span className="font-mono text-gray-800 border-b border-gray-100 pb-1">{field.value}</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    ))}
+                                    {activeComponents.length === 0 && (
+                                        <div className="text-center py-12 text-gray-400">
+                                            <p>该标签页下暂无组件，请点击右上角配置按钮添加。</p>
+                                        </div>
+                                    )}
+                                </div>
+                            ) : activeTab === 'bom' ? (
                                 <div className="space-y-6">
                                     {/* BOM Files List */}
                                     <div className="flex flex-wrap gap-3">
@@ -642,6 +704,165 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                     </div>
                                 </div>
                             )}
+
+                            {/* Custom Components Config Modal */}
+                            {showComponentsModal && (
+                                <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-8 backdrop-blur-sm">
+                                    <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl h-[85vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+                                        <div className="flex justify-between items-center p-6 border-b border-gray-100 bg-white z-10">
+                                            <div>
+                                                <h3 className="font-bold text-xl text-gray-800 flex items-center gap-2">
+                                                    <Cpu className="h-6 w-6 text-blue-600" />
+                                                    自定义组件配置
+                                                </h3>
+                                                <p className="text-sm text-gray-500 mt-1">为 <span className="font-semibold text-gray-700">{selectedItem.generatedName}</span> 配置额外的技术参数和组件</p>
+                                            </div>
+                                            <button onClick={() => setShowComponentsModal(false)} className="p-2 hover:bg-gray-100 rounded-full text-gray-500 transition-colors">
+                                                <X className="h-6 w-6" />
+                                            </button>
+                                        </div>
+
+                                        <div className="flex-grow overflow-y-auto p-8 bg-gray-50/50 space-y-6">
+                                            <div className="bg-blue-50 p-4 rounded-lg border border-blue-100 flex items-start gap-3">
+                                                <div className="bg-white p-1.5 rounded text-blue-600 shadow-sm border border-blue-100">
+                                                    <Settings className="h-4 w-4" />
+                                                </div>
+                                                <div>
+                                                    <h4 className="text-blue-700 font-bold text-sm">如何使用?</h4>
+                                                    <p className="text-blue-600/80 text-xs mt-1 leading-relaxed">
+                                                        您可以添加自定义组件模块（如"电气参数"、"机械结构"），并在每个模块中添加任意数量的键值对参数。
+                                                        这些数据将随产品型号一起保存。
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            {selectedItem.customComponents?.map((comp, compIdx) => (
+                                                <div key={comp.id} className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden group">
+                                                    <div className="bg-gray-50 px-6 py-4 flex flex-col gap-3 border-b border-gray-100">
+                                                        <div className="flex justify-between items-center">
+                                                            <div className="flex items-center gap-3 flex-1">
+                                                                <div className="bg-white p-2 rounded-md border border-gray-200 shadow-sm">
+                                                                    <Cpu className="h-4 w-4 text-gray-500" />
+                                                                </div>
+                                                                <input
+                                                                    className="font-bold text-gray-800 bg-transparent focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 rounded px-2 py-1 transition-all flex-1"
+                                                                    value={comp.name}
+                                                                    placeholder="组件名称"
+                                                                    onChange={(e) => {
+                                                                        const updatedComponents = [...(selectedItem.customComponents || [])];
+                                                                        updatedComponents[compIdx].name = e.target.value;
+                                                                        updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
+                                                                    }}
+                                                                />
+                                                            </div>
+                                                            <button
+                                                                onClick={() => {
+                                                                    const updatedComponents = selectedItem.customComponents?.filter(c => c.id !== comp.id);
+                                                                    updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
+                                                                }}
+                                                                className="text-gray-400 hover:text-red-500 transition-colors p-2"
+                                                                title="删除组件"
+                                                            >
+                                                                <Trash2 className="h-4 w-4" />
+                                                            </button>
+                                                        </div>
+                                                        <div className="flex items-center gap-2 pl-[3.25rem]">
+                                                            <span className="text-xs font-bold text-gray-400 uppercase">所属标签页:</span>
+                                                            <input
+                                                                className="text-xs text-blue-600 bg-blue-50 focus:bg-white border-none focus:ring-1 focus:ring-blue-500 rounded px-2 py-1 transition-all w-48"
+                                                                value={comp.tabName || ''}
+                                                                placeholder="输入标签页名称 (如有多个组件可归为一类)"
+                                                                onChange={(e) => {
+                                                                    const updatedComponents = [...(selectedItem.customComponents || [])];
+                                                                    updatedComponents[compIdx].tabName = e.target.value;
+                                                                    updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
+                                                                }}
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                    <div className="p-6">
+                                                        <div className="space-y-3">
+                                                            {comp.fields.map((field, fieldIdx) => (
+                                                                <div key={field.id} className="flex gap-4 items-center group/field">
+                                                                    <div className="flex-1">
+                                                                        <input
+                                                                            placeholder="属性名 (如: 额定电压)"
+                                                                            className="w-full text-xs font-bold text-gray-500 uppercase tracking-wider bg-gray-50 border border-gray-200 rounded px-3 py-2 focus:border-blue-500 focus:outline-none transition-colors"
+                                                                            value={field.key}
+                                                                            onChange={(e) => {
+                                                                                const updatedComponents = [...(selectedItem.customComponents || [])];
+                                                                                updatedComponents[compIdx].fields[fieldIdx].key = e.target.value;
+                                                                                updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
+                                                                            }}
+                                                                        />
+                                                                    </div>
+                                                                    <div className="flex-[2]">
+                                                                        <input
+                                                                            placeholder="属性值 (如: 24V DC)"
+                                                                            className="w-full text-sm font-mono text-gray-800 bg-white border border-gray-200 rounded px-3 py-2 focus:border-blue-500 focus:outline-none transition-colors"
+                                                                            value={field.value}
+                                                                            onChange={(e) => {
+                                                                                const updatedComponents = [...(selectedItem.customComponents || [])];
+                                                                                updatedComponents[compIdx].fields[fieldIdx].value = e.target.value;
+                                                                                updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
+                                                                            }}
+                                                                        />
+                                                                    </div>
+                                                                    <button
+                                                                        onClick={() => {
+                                                                            const updatedComponents = [...(selectedItem.customComponents || [])];
+                                                                            updatedComponents[compIdx].fields = updatedComponents[compIdx].fields.filter(f => f.id !== field.id);
+                                                                            updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
+                                                                        }}
+                                                                        className="opacity-0 group-hover/field:opacity-100 text-gray-300 hover:text-red-500 transition-all p-2"
+                                                                    >
+                                                                        <X className="h-4 w-4" />
+                                                                    </button>
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                        <button
+                                                            onClick={() => {
+                                                                const updatedComponents = [...(selectedItem.customComponents || [])];
+                                                                updatedComponents[compIdx].fields.push({ id: uuidv4(), key: '', value: '' });
+                                                                updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
+                                                            }}
+                                                            className="mt-4 flex items-center gap-2 text-xs font-bold text-blue-600 hover:text-blue-700 transition-colors uppercase tracking-wider"
+                                                        >
+                                                            <Plus className="h-3 w-3" /> 添加属性
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            ))}
+
+                                            <button
+                                                onClick={() => {
+                                                    const newComponent: CustomComponent = {
+                                                        id: uuidv4(),
+                                                        name: '新组件',
+                                                        fields: [{ id: uuidv4(), key: '参数名', value: '参数值' }]
+                                                    };
+                                                    const updatedComponents = [...(selectedItem.customComponents || []), newComponent];
+                                                    updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
+                                                }}
+                                                className="w-full py-6 border-2 border-dashed border-gray-200 rounded-xl text-gray-400 font-bold hover:border-blue-500 hover:text-blue-500 hover:bg-blue-50 transition-all flex flex-col items-center gap-2"
+                                            >
+                                                <Plus className="h-8 w-8" />
+                                                <span>添加新自定义组件</span>
+                                            </button>
+                                        </div>
+
+                                        <div className="p-4 border-t border-gray-100 bg-white flex justify-end">
+                                            <button
+                                                onClick={() => setShowComponentsModal(false)}
+                                                className="px-6 py-2.5 bg-gray-900 text-white rounded-lg hover:bg-gray-800 font-medium transition-colors shadow-lg hover:shadow-xl transform active:scale-95"
+                                            >
+                                                完成配置
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     </>
                 ) : (
@@ -651,7 +872,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                     </div>
                 )}
             </div>
-        </div>
+        </div >
     );
 };
 

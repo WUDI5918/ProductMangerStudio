@@ -23,6 +23,32 @@ export interface LibraryItem {
   brand: string;
   description?: string;
   partNumber?: string;
+  customComponents?: CustomComponent[];
+}
+
+export interface CustomComponentField {
+  id: string;
+  key: string;
+  value: string;
+}
+
+export interface CustomComponent {
+  id: string;
+  name: string;
+  fields: CustomComponentField[];
+  tabName?: string;
+  layout?: '1-col' | '2-col' | '3-col';
+  imageUrl?: string;
+}
+
+export interface CustomComponentTemplate {
+  id: string;
+  name: string;
+  fields: CustomComponentField[];
+  tabName?: string;
+  layout?: '1-col' | '2-col' | '3-col';
+  imageUrl?: string;
+  isGlobal?: boolean;
 }
 
 export type FileCategory = 'manual' | 'guide' | '2d' | '3d' | 'attachment' | 'bom';

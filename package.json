@@ -12,6 +12,7 @@
     "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.4.2",
     "@types/three": "^0.182.0",
+    "@types/uuid": "^10.0.0",
     "clsx": "^2.1.1",
     "idb": "^8.0.3",
     "lucide-react": "^0.562.0",
@@ -20,6 +21,7 @@
     "tailwind-merge": "^3.4.0",
     "three": "^0.182.0",
     "three-stdlib": "^2.36.1",
+    "uuid": "^13.0.0",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {

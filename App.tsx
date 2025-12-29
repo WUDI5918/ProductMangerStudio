@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useContext } from 'react';
-import { PanelType, LibraryItem } from './types.ts';
+import { PanelType, LibraryItem, CustomComponentTemplate } from './types.ts';
 import { IoModuleIcon, DriverCardIcon, GatewayIcon, RepeaterIcon, PowerBoxIcon, TerminalResistorIcon, WireHarnessClipIcon, CableEndCoverIcon, PushInRivetIcon, SystemAccessoryIcon, ElectricRollerIcon } from './constants.tsx';
 import IoModulePanel from './components/IoModulePanel.tsx';
 import DriverCardPanel from './components/DriverCardPanel.tsx';
@@ -71,6 +71,25 @@ const AppContent: React.FC = () => {
   useEffect(() => {
     localStorage.setItem('app_library', JSON.stringify(library));
   }, [library]);
+
+  const [templates, setTemplates] = useState<CustomComponentTemplate[]>(() => {
+    const saved = localStorage.getItem('app_component_templates');
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  useEffect(() => {
+    localStorage.setItem('app_component_templates', JSON.stringify(templates));
+  }, [templates]);
+
+  const addTemplate = useCallback((template: CustomComponentTemplate) => {
+    setTemplates(prev => [...prev, template]);
+    addToast('组件模板已保存', 'success');
+  }, [addToast]);
+
+  const deleteTemplate = useCallback((id: string) => {
+    setTemplates(prev => prev.filter(t => t.id !== id));
+    addToast('模板已删除', 'success');
+  }, [addToast]);
 
   const addToLibrary = useCallback((item: Omit<LibraryItem, 'id'>) => {
     if (library.some(existingItem => existingItem.generatedName === item.generatedName)) {
@@ -162,7 +181,10 @@ const AppContent: React.FC = () => {
     addMultipleToLibrary,
     deleteFromLibrary,
     updateLibraryItem,
-  }), [addToLibrary, addMultipleToLibrary, deleteFromLibrary, updateLibraryItem]);
+    templates,
+    addTemplate,
+    deleteTemplate
+  }), [addToLibrary, addMultipleToLibrary, deleteFromLibrary, updateLibraryItem, templates, addTemplate, deleteTemplate]);
 
   const panelConfig = [
     { type: 'panel', data: { type: PanelType.IoModule, label: 'IO模块', icon: <IoModuleIcon className="h-5 w-5" /> } },
