@@ -7,6 +7,7 @@ interface LibraryContextType {
   addToLibrary: (item: Omit<LibraryItem, 'id'>) => void;
   addMultipleToLibrary: (items: Omit<LibraryItem, 'id'>[]) => void;
   deleteFromLibrary: (id: string) => void;
+  updateLibraryItem: (item: LibraryItem) => void;
 }
 
 export const LibraryContext = createContext<LibraryContextType | undefined>(undefined);

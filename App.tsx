@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useContext } from 'react';
 import { PanelType, LibraryItem } from './types.ts';
-import { IoModuleIcon, DriverCardIcon, GatewayIcon, RepeaterIcon, PowerBoxIcon, TerminalResistorIcon, WireHarnessClipIcon, CableEndCoverIcon, PushInRivetIcon, SystemAccessoryIcon } from './constants.tsx';
+import { IoModuleIcon, DriverCardIcon, GatewayIcon, RepeaterIcon, PowerBoxIcon, TerminalResistorIcon, WireHarnessClipIcon, CableEndCoverIcon, PushInRivetIcon, SystemAccessoryIcon, ElectricRollerIcon } from './constants.tsx';
 import IoModulePanel from './components/IoModulePanel.tsx';
 import DriverCardPanel from './components/DriverCardPanel.tsx';
 import GatewayPanel from './components/GatewayPanel.tsx';
@@ -16,32 +16,12 @@ import LibraryPanel from './components/LibraryPanel.tsx';
 import { LibraryContext } from './context/LibraryContext.tsx';
 import { PermissionProvider, usePermission } from './context/PermissionContext.tsx';
 import PermissionModal from './components/PermissionModal.tsx';
-import { NamingIcon, LibraryIcon, LogoIcon, LockClosedIcon, LockOpenIcon, ChevronDownIcon, ElectricRollerIcon, DatabaseIcon } from './components/Icons.tsx';
+import { NamingIcon, LibraryIcon, LogoIcon, LockClosedIcon, LockOpenIcon, ChevronDownIcon, DatabaseIcon } from './components/Icons.tsx';
 import { ToastProvider, useToast } from './context/ToastContext.tsx';
 import DataCenterPanel from './components/DataCenterPanel.tsx';
 import { DataProvider } from './context/DataContext.tsx';
 
-const PermissionManager: React.FC = () => {
-  const { permissionMode } = usePermission();
-  const [isPermissionModalOpen, setPermissionModalOpen] = useState(false);
 
-  return (
-    <>
-      <button
-        onClick={() => setPermissionModalOpen(true)}
-        className={`flex items-center gap-2 px-4 py-2 rounded-md font-semibold transition-colors duration-200 ${permissionMode === 'edit'
-          ? 'bg-green-100 text-green-700 hover:bg-green-200'
-          : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-          }`}
-        aria-label="Manage permissions"
-      >
-        {permissionMode === 'edit' ? <LockOpenIcon /> : <LockClosedIcon />}
-        <span>{permissionMode === 'edit' ? '编辑模式' : '查看模式'}</span>
-      </button>
-      <PermissionModal isOpen={isPermissionModalOpen} onClose={() => setPermissionModalOpen(false)} />
-    </>
-  );
-};
 
 
 const panelOrder = [
@@ -64,7 +44,10 @@ const AppContent: React.FC = () => {
   const [activePanel, setActivePanel] = useState<PanelType>(() => {
     return (localStorage.getItem('app_activePanel') as PanelType) || PanelType.IoModule;
   });
-  const [library, setLibrary] = useState<LibraryItem[]>([]);
+  const [library, setLibrary] = useState<LibraryItem[]>(() => {
+    const saved = localStorage.getItem('app_library');
+    return saved ? JSON.parse(saved) : [];
+  });
   const [initialState, setInitialState] = useState<any>(null);
   const [openCategories, setOpenCategories] = useState<string[]>(() => {
     const saved = localStorage.getItem('app_openCategories');
@@ -83,6 +66,11 @@ const AppContent: React.FC = () => {
   useEffect(() => {
     localStorage.setItem('app_openCategories', JSON.stringify(openCategories));
   }, [openCategories]);
+
+  // Persist library to localStorage
+  useEffect(() => {
+    localStorage.setItem('app_library', JSON.stringify(library));
+  }, [library]);
 
   const addToLibrary = useCallback((item: Omit<LibraryItem, 'id'>) => {
     if (library.some(existingItem => existingItem.generatedName === item.generatedName)) {
@@ -108,6 +96,11 @@ const AppContent: React.FC = () => {
   const deleteFromLibrary = useCallback((id: string) => {
     setLibrary(library => library.filter(item => item.id !== id));
     addToast('型号已从库中删除。', 'success');
+  }, [addToast]);
+
+  const updateLibraryItem = useCallback((updatedItem: LibraryItem) => {
+    setLibrary(prev => prev.map(item => item.id === updatedItem.id ? updatedItem : item));
+    addToast('产品信息已更新!', 'success');
   }, [addToast]);
 
   const handleViewItem = (item: LibraryItem) => {
@@ -168,7 +161,8 @@ const AppContent: React.FC = () => {
     addToLibrary,
     addMultipleToLibrary,
     deleteFromLibrary,
-  }), [addToLibrary, addMultipleToLibrary, deleteFromLibrary]);
+    updateLibraryItem,
+  }), [addToLibrary, addMultipleToLibrary, deleteFromLibrary, updateLibraryItem]);
 
   const panelConfig = [
     { type: 'panel', data: { type: PanelType.IoModule, label: 'IO模块', icon: <IoModuleIcon className="h-5 w-5" /> } },
@@ -215,8 +209,7 @@ const AppContent: React.FC = () => {
                   {view === 'naming' ? '产品命名' : view === 'library' ? '产品型号库' : '数据中心'}
                 </button>
               ))}
-              <div className="w-px h-6 bg-gray-300 mx-2"></div>
-              <PermissionManager />
+
             </nav>
           </header>
 

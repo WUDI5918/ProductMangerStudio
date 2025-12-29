@@ -1,5 +1,5 @@
 import { openDB, DBSchema, IDBPDatabase } from 'idb';
-import { ProductFile } from '../types';
+import { ProductFile, LibraryItem } from '../types';
 
 interface ProductDB extends DBSchema {
     files: {
@@ -7,19 +7,30 @@ interface ProductDB extends DBSchema {
         value: ProductFile & { libraryItemId: string; blob: Blob };
         indexes: { 'by-library-item': string };
     };
+    library: {
+        key: string;
+        value: LibraryItem;
+    };
 }
 
 const DB_NAME = 'ProductManagerDB';
-const DB_VERSION = 1;
+const DB_VERSION = 3;
 
 let dbPromise: Promise<IDBPDatabase<ProductDB>>;
 
 export const initDB = () => {
     if (!dbPromise) {
         dbPromise = openDB<ProductDB>(DB_NAME, DB_VERSION, {
-            upgrade(db) {
-                const fileStore = db.createObjectStore('files', { keyPath: 'id' });
-                fileStore.createIndex('by-library-item', 'libraryItemId');
+            upgrade(db, oldVersion, newVersion, transaction) {
+                if (oldVersion < 1) {
+                    const fileStore = db.createObjectStore('files', { keyPath: 'id' });
+                    fileStore.createIndex('by-library-item', 'libraryItemId');
+                }
+                if (oldVersion < 3) {
+                    if (!db.objectStoreNames.contains('library')) {
+                        db.createObjectStore('library', { keyPath: 'id' });
+                    }
+                }
             },
         });
     }
@@ -79,5 +90,36 @@ export const dbService = {
     async removeFile(fileId: string): Promise<void> {
         const db = await initDB();
         await db.delete('files', fileId);
+    },
+
+    // --- Library Items ---
+    async getLibraryItems(): Promise<LibraryItem[]> {
+        const db = await initDB();
+        return await db.getAll('library');
+    },
+
+    async addLibraryItem(item: LibraryItem): Promise<void> {
+        const db = await initDB();
+        await db.put('library', item);
+    },
+
+    async addMultipleLibraryItems(items: LibraryItem[]): Promise<void> {
+        const db = await initDB();
+        const tx = db.transaction('library', 'readwrite');
+        const store = tx.objectStore('library');
+        await Promise.all([
+            ...items.map(item => store.put(item)),
+            tx.done,
+        ]);
+    },
+
+    async updateLibraryItem(item: LibraryItem): Promise<void> {
+        const db = await initDB();
+        await db.put('library', item);
+    },
+
+    async deleteLibraryItem(id: string): Promise<void> {
+        const db = await initDB();
+        await db.delete('library', id);
     }
 };

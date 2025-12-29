@@ -27,7 +27,17 @@ const defaultFormState = {
 };
 
 const IoModulePanel: React.FC<{ initialState?: any }> = ({ initialState }) => {
-  const [formState, setFormState] = useState(initialState || defaultFormState);
+  const [formState, setFormState] = useState(() => {
+    if (initialState) return initialState;
+    const saved = localStorage.getItem(`naming_state_${PanelType.IoModule}`);
+    return saved ? JSON.parse(saved) : defaultFormState;
+  });
+
+  useEffect(() => {
+    if (!initialState) {
+      localStorage.setItem(`naming_state_${PanelType.IoModule}`, JSON.stringify(formState));
+    }
+  }, [formState, initialState]);
   const [generatedName, setGeneratedName] = useState('');
   const [productName, setProductName] = useState('');
   const [brand, setBrand] = useState('济南威图');

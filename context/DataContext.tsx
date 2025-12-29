@@ -1,11 +1,12 @@
 import React, { createContext, useContext, useCallback } from 'react';
-import { ProductFile } from '../types';
+import { ProductFile, LibraryItem } from '../types';
 import { dbService } from '../services/db.ts';
 
 interface DataContextType {
     getFiles: (libraryItemId: string) => Promise<ProductFile[]>;
     addFile: (libraryItemId: string, file: ProductFile) => Promise<void>;
     removeFile: (libraryItemId: string, fileId: string) => Promise<void>;
+    updateLibraryItem: (item: LibraryItem) => Promise<void>;
 }
 
 const DataContext = createContext<DataContextType | undefined>(undefined);
@@ -26,8 +27,12 @@ export const DataProvider: React.FC<{ children: React.ReactNode }> = ({ children
         await dbService.removeFile(fileId);
     }, []);
 
+    const updateLibraryItem = useCallback(async (item: LibraryItem) => {
+        await dbService.updateLibraryItem(item);
+    }, []);
+
     return (
-        <DataContext.Provider value={{ getFiles, addFile, removeFile }}>
+        <DataContext.Provider value={{ getFiles, addFile, removeFile, updateLibraryItem }}>
             {children}
         </DataContext.Provider>
     );

@@ -35,7 +35,17 @@ const SelectInput: React.FC<{ id: string; label: string; value: string; options:
 );
 
 const DriverCardPanel: React.FC<{ initialState?: any }> = ({ initialState }) => {
-  const [formState, setFormState] = useState<FormState>(initialState || defaultFormState);
+  const [formState, setFormState] = useState<FormState>(() => {
+    if (initialState) return initialState;
+    const saved = localStorage.getItem(`naming_state_${PanelType.DriverCard}`);
+    return saved ? JSON.parse(saved) : defaultFormState;
+  });
+
+  useEffect(() => {
+    if (!initialState) {
+      localStorage.setItem(`naming_state_${PanelType.DriverCard}`, JSON.stringify(formState));
+    }
+  }, [formState, initialState]);
   const [generatedName, setGeneratedName] = useState('');
   const [productName, setProductName] = useState('');
   const [brand, setBrand] = useState('济南威图');

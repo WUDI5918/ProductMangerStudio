@@ -11,7 +11,7 @@ interface PermissionContextType {
 const PermissionContext = createContext<PermissionContextType | undefined>(undefined);
 
 export const PermissionProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [permissionMode, setPermissionMode] = useState<PermissionMode>('view');
+  const [permissionMode, setPermissionMode] = useState<PermissionMode>('edit');
 
   const login = useCallback((password: string): boolean => {
     if (password === 'Admin') {

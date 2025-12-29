@@ -21,9 +21,11 @@ export interface LibraryItem {
   generatedName: string;
   productName: string;
   brand: string;
+  description?: string;
+  partNumber?: string;
 }
 
-export type FileCategory = 'manual' | 'guide' | '2d' | '3d' | 'attachment';
+export type FileCategory = 'manual' | 'guide' | '2d' | '3d' | 'attachment' | 'bom';
 
 export interface ProductFile {
   id: string;
