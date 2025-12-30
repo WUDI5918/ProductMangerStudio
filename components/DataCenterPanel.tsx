@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useData } from '../context/DataContext.tsx';
 import { useLibrary } from '../context/LibraryContext.tsx';
 import { LibraryItem, ProductFile, FileCategory, CustomComponent, CustomComponentField } from '../types.ts';
-import { FileText, Image, Box, Paperclip, Upload, Trash2, Eye, Search, Edit2, Check, ExternalLink, Table2, ChevronDown, ChevronRight, Cpu, Plus, X, Settings, GripVertical, LayoutList, LayoutGrid, Columns3, ArrowUp, ArrowDown, Image as ImageIcon, Save, Star, Library, Bookmark, Printer } from 'lucide-react';
+import { FileText, Image, Box, Paperclip, Upload, Trash2, Eye, Search, Edit2, Check, ExternalLink, Table2, ChevronDown, ChevronRight, Cpu, Plus, X, Settings, GripVertical, LayoutList, LayoutGrid, Columns3, ArrowUp, ArrowDown, Image as ImageIcon, Save, Star, Library, Bookmark, Printer, Zap, Activity, Layers, Aperture, Command, Database, Server, HardDrive, Shield, Terminal, Cable, Plug, Ruler, Scale, FlaskConical, Gem, Wrench, Hammer, Thermometer, Droplets } from 'lucide-react';
 import ThreeDViewer from './ThreeDViewer.tsx';
 import { DatabaseIcon } from './Icons.tsx';
 import * as XLSX from 'xlsx';
@@ -20,6 +20,41 @@ const FILE_TABS: { id: FileCategory; label: string; icon: React.ComponentType<{ 
     { id: 'bom', label: '产品BOM', icon: Table2 },
     { id: 'attachment', label: '其他附件', icon: Paperclip },
 ];
+
+const ICON_OPTIONS = [
+    { id: 'Cpu', icon: Cpu },
+    { id: 'Zap', icon: Zap },
+    { id: 'Activity', icon: Activity },
+    { id: 'Settings', icon: Settings },
+    { id: 'Layers', icon: Layers },
+    { id: 'Database', icon: Database },
+    { id: 'Server', icon: Server },
+    { id: 'Shield', icon: Shield },
+    { id: 'Terminal', icon: Terminal },
+    { id: 'HardDrive', icon: HardDrive },
+    { id: 'Aperture', icon: Aperture },
+    { id: 'Command', icon: Command },
+    // Wiring (接线参数)
+    { id: 'Cable', icon: Cable },
+    { id: 'Plug', icon: Plug },
+    // Physical (物理数据)
+    { id: 'Ruler', icon: Ruler },
+    { id: 'Scale', icon: Scale },
+    // Material (材料参数)
+    { id: 'FlaskConical', icon: FlaskConical },
+    { id: 'Gem', icon: Gem },
+    // Mechanical (机械参数)
+    { id: 'Wrench', icon: Wrench },
+    { id: 'Hammer', icon: Hammer },
+    // Environment (环境要求)
+    { id: 'Thermometer', icon: Thermometer },
+    { id: 'Droplets', icon: Droplets },
+];
+
+const getComponentIcon = (iconName?: string) => {
+    const found = ICON_OPTIONS.find(opt => opt.id === iconName);
+    return found ? found.icon : Cpu;
+};
 
 const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
     const { getFiles, addFile, removeFile } = useData();
@@ -54,6 +89,16 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
     // Custom Components Modal state
     const [showComponentsModal, setShowComponentsModal] = useState(false);
     const [showReportModal, setShowReportModal] = useState(false);
+    const [expandedComponents, setExpandedComponents] = useState<Set<string>>(new Set());
+    const [activeIconPickerId, setActiveIconPickerId] = useState<string | null>(null);
+
+    useEffect(() => {
+        // Expand all components by default when item changes
+        if (selectedItemId) {
+            const compIds = items.find(i => i.id === selectedItemId)?.customComponents?.map(c => c.id) || [];
+            setExpandedComponents(new Set(compIds));
+        }
+    }, [selectedItemId, items]);
 
     useEffect(() => {
         if (selectedItemId) {
@@ -394,13 +439,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                     )}
 
                                     {/* 3D View Shortcut */}
-                                    <button
-                                        onClick={() => setActiveTab('3d')}
-                                        className="mt-6 flex items-center gap-2 text-teal-600 font-semibold hover:text-teal-700 transition-colors group"
-                                    >
-                                        <Box className="h-5 w-5 group-hover:rotate-12 transition-transform" />
-                                        <span>3D视图与CAD下载</span>
-                                    </button>
+
                                 </div>
 
                                 {/* Right: Product Details Section */}
@@ -541,36 +580,58 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
 
                             {/* Render logic based on tab type */}
                             {activeTab.startsWith('comp_') ? (
-                                <div className="space-y-6">
-                                    {activeComponents.map((comp) => (
-                                        <div key={comp.id} className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-                                            <div className="bg-gray-50 px-6 py-3 border-b border-gray-100 font-bold text-gray-800 flex items-center gap-2">
-                                                <Cpu className="h-4 w-4 text-blue-500" />
-                                                {comp.name}
-                                            </div>
-                                            {comp.imageUrl && (
-                                                <div className="col-span-full p-6 pb-2">
-                                                    <img src={comp.imageUrl} alt={comp.name} className="max-w-full h-auto rounded-lg border border-gray-100 shadow-sm mx-auto" />
-                                                </div>
-                                            )}
-                                            <div className="col-span-full flex flex-col">
-                                                {comp.fields.map((field) => (
-                                                    <div key={field.id} className="flex items-center px-6 py-2.5 odd:bg-white even:bg-gray-50/50 text-sm group transition-colors hover:bg-blue-50/30">
-                                                        <div className="w-1/3 shrink-0 font-medium text-gray-500">{field.key || '未命名属性'}</div>
-                                                        <div className="flex-1 grid grid-cols-3 gap-4">
-                                                            {(field.values || []).length > 0 ? (
-                                                                (field.values || []).map((val, idx) => (
-                                                                    <div key={idx} className="text-gray-900 font-semibold">{val}</div>
-                                                                ))
-                                                            ) : (
-                                                                <div className="text-gray-300">-</div>
-                                                            )}
+                                <div className="space-y-0">
+                                    {activeComponents.map((comp) => {
+                                        const isExpanded = expandedComponents.has(comp.id);
+                                        return (
+                                            <div key={comp.id} className="bg-white border-b border-gray-200">
+                                                <button
+                                                    onClick={() => {
+                                                        const next = new Set(expandedComponents);
+                                                        if (next.has(comp.id)) {
+                                                            next.delete(comp.id);
+                                                        } else {
+                                                            next.add(comp.id);
+                                                        }
+                                                        setExpandedComponents(next);
+                                                    }}
+                                                    className="w-full bg-gray-50/80 px-6 py-3 font-bold text-gray-800 flex items-center justify-between hover:bg-gray-100 transition-colors"
+                                                >
+                                                    <div className="flex items-center gap-2">
+                                                        {React.createElement(getComponentIcon(comp.icon), { className: "h-4 w-4 text-blue-500" })}
+                                                        {comp.name}
+                                                    </div>
+                                                    {isExpanded ? <ChevronDown className="h-4 w-4 text-gray-400" /> : <ChevronRight className="h-4 w-4 text-gray-400" />}
+                                                </button>
+
+                                                {isExpanded && (
+                                                    <div>
+                                                        {comp.imageUrl && (
+                                                            <div className="p-6 pb-2">
+                                                                <img src={comp.imageUrl} alt={comp.name} className="max-w-full h-auto rounded-lg border border-gray-100 shadow-sm mx-auto" />
+                                                            </div>
+                                                        )}
+                                                        <div className="flex flex-col">
+                                                            {comp.fields.map((field) => (
+                                                                <div key={field.id} className="flex items-center px-6 py-2.5 odd:bg-white even:bg-gray-50/50 text-sm group transition-colors hover:bg-blue-50/30">
+                                                                    <div className="w-1/3 shrink-0 font-medium text-gray-500">{field.key || '未命名属性'}</div>
+                                                                    <div className="flex-1 grid grid-cols-3 gap-4">
+                                                                        {(field.values || []).length > 0 ? (
+                                                                            (field.values || []).map((val, idx) => (
+                                                                                <div key={idx} className="text-gray-900 font-semibold">{val}</div>
+                                                                            ))
+                                                                        ) : (
+                                                                            <div className="text-gray-300">-</div>
+                                                                        )}
+                                                                    </div>
+                                                                </div>
+                                                            ))}
                                                         </div>
                                                     </div>
-                                                ))}
+                                                )}
                                             </div>
-                                        </div>
-                                    ))}
+                                        );
+                                    })}
                                     {activeComponents.length === 0 && (
                                         <div className="text-center py-12 text-gray-400">
                                             <p>该标签页下暂无组件，请点击右上角配置按钮添加。</p>
@@ -821,9 +882,33 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                         <div className="bg-white px-6 py-5 border-b border-gray-50">
                                                             {/* Top Left Group: Icon + Tab Name */}
                                                             <div className="mb-4 flex items-center gap-3">
-                                                                {/* Icon */}
-                                                                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-500 flex items-center justify-center border border-blue-100 shadow-sm">
-                                                                    <Cpu className="h-4 w-4" />
+                                                                {/* Icon Selector */}
+                                                                <div className="relative">
+                                                                    <button
+                                                                        onClick={() => setActiveIconPickerId(activeIconPickerId === comp.id ? null : comp.id)}
+                                                                        className="w-8 h-8 rounded-lg bg-blue-50 text-blue-500 flex items-center justify-center border border-blue-100 shadow-sm hover:bg-blue-100 transition-colors"
+                                                                    >
+                                                                        {React.createElement(getComponentIcon(comp.icon), { className: "h-4 w-4" })}
+                                                                    </button>
+                                                                    {activeIconPickerId === comp.id && (
+                                                                        <div className="absolute top-full left-0 mt-2 p-2 bg-white rounded-xl shadow-xl border border-gray-100 z-50 w-48 grid grid-cols-4 gap-2 animate-in fade-in zoom-in-95 duration-200">
+                                                                            {ICON_OPTIONS.map((opt) => (
+                                                                                <button
+                                                                                    key={opt.id}
+                                                                                    onClick={() => {
+                                                                                        const updatedComponents = [...(selectedItem.customComponents || [])];
+                                                                                        updatedComponents[compIdx].icon = opt.id;
+                                                                                        updateLibraryItem({ ...selectedItem, customComponents: updatedComponents }, true);
+                                                                                        setActiveIconPickerId(null);
+                                                                                    }}
+                                                                                    className={`p-2 rounded-lg flex items-center justify-center hover:bg-gray-100 transition-colors ${comp.icon === opt.id ? 'bg-blue-50 text-blue-600' : 'text-gray-500'}`}
+                                                                                    title={opt.id}
+                                                                                >
+                                                                                    <opt.icon className="h-4 w-4" />
+                                                                                </button>
+                                                                            ))}
+                                                                        </div>
+                                                                    )}
                                                                 </div>
 
                                                                 {/* Tab Name Input */}

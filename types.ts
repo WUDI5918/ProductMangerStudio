@@ -40,6 +40,7 @@ export interface CustomComponent {
   tabName?: string;
   layout?: '1-col' | '2-col' | '3-col';
   imageUrl?: string;
+  icon?: string;
 }
 
 export interface CustomComponentTemplate {
@@ -49,6 +50,7 @@ export interface CustomComponentTemplate {
   tabName?: string;
   layout?: '1-col' | '2-col' | '3-col';
   imageUrl?: string;
+  icon?: string;
   isGlobal?: boolean;
 }
 
