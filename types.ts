@@ -29,8 +29,9 @@ export interface LibraryItem {
 export interface CustomComponentField {
   id: string;
   key: string;
-  value: string;
+  values: string[];
 }
+
 
 export interface CustomComponent {
   id: string;

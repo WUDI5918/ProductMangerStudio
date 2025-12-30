@@ -157,9 +157,11 @@ const AppContent: React.FC = () => {
     addToast('型号已从库中删除。', 'success');
   }, [addToast]);
 
-  const updateLibraryItem = useCallback((updatedItem: LibraryItem) => {
+  const updateLibraryItem = useCallback((updatedItem: LibraryItem, silent: boolean = false) => {
     setLibrary(prev => prev.map(item => item.id === updatedItem.id ? updatedItem : item));
-    addToast('产品信息已更新!', 'success');
+    if (!silent) {
+      addToast('产品信息已更新!', 'success');
+    }
   }, [addToast]);
 
   const handleViewItem = (item: LibraryItem) => {

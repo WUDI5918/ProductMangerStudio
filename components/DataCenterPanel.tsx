@@ -517,9 +517,9 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                         {/* Content Area */}
                         <div className="flex-grow p-6 overflow-y-auto bg-gray-50/50">
                             {/* Upload Section Header */}
-                            <div className="mb-6 flex justify-between items-center">
-                                <h3 className="text-lg font-semibold text-gray-800">{dynamicTabs.find(t => t.id === activeTab)?.label}列表</h3>
-                                {!activeTab.startsWith('comp_') && (
+                            {!activeTab.startsWith('comp_') && (
+                                <div className="mb-6 flex justify-between items-center">
+                                    <h3 className="text-lg font-semibold text-gray-800">{dynamicTabs.find(t => t.id === activeTab)?.label}列表</h3>
                                     <label className="flex items-center gap-2 px-4 py-2 bg-orange-500 text-white rounded-md hover:bg-orange-600 cursor-pointer transition-colors shadow-sm">
                                         <Upload className="h-4 w-4" />
                                         <span>上传文件</span>
@@ -535,8 +535,9 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                             })()}
                                         />
                                     </label>
-                                )}
-                            </div>
+                                </div>
+                            )}
+
 
                             {/* Render logic based on tab type */}
                             {activeTab.startsWith('comp_') ? (
@@ -547,19 +548,24 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                 <Cpu className="h-4 w-4 text-blue-500" />
                                                 {comp.name}
                                             </div>
-                                            <div className={`p-6 grid gap-6 ${comp.layout === '3-col' ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' :
-                                                comp.layout === '2-col' ? 'grid-cols-1 md:grid-cols-2' :
-                                                    'grid-cols-1'
-                                                }`}>
-                                                {comp.imageUrl && (
-                                                    <div className="col-span-full mb-4">
-                                                        <img src={comp.imageUrl} alt={comp.name} className="max-w-full h-auto rounded-lg border border-gray-100 shadow-sm mx-auto" />
-                                                    </div>
-                                                )}
+                                            {comp.imageUrl && (
+                                                <div className="col-span-full p-6 pb-2">
+                                                    <img src={comp.imageUrl} alt={comp.name} className="max-w-full h-auto rounded-lg border border-gray-100 shadow-sm mx-auto" />
+                                                </div>
+                                            )}
+                                            <div className="col-span-full flex flex-col">
                                                 {comp.fields.map((field) => (
-                                                    <div key={field.id} className="flex flex-col gap-1 bg-white p-3 rounded-lg border border-gray-50 shadow-sm hover:border-blue-100 transition-colors">
-                                                        <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{field.key || '未命名属性'}</span>
-                                                        <span className="font-mono text-gray-800 break-words">{field.value || '-'}</span>
+                                                    <div key={field.id} className="flex items-center px-6 py-2.5 odd:bg-white even:bg-gray-50/50 text-sm group transition-colors hover:bg-blue-50/30">
+                                                        <div className="w-1/3 shrink-0 font-medium text-gray-500">{field.key || '未命名属性'}</div>
+                                                        <div className="flex-1 grid grid-cols-3 gap-4">
+                                                            {(field.values || []).length > 0 ? (
+                                                                (field.values || []).map((val, idx) => (
+                                                                    <div key={idx} className="text-gray-900 font-semibold">{val}</div>
+                                                                ))
+                                                            ) : (
+                                                                <div className="text-gray-300">-</div>
+                                                            )}
+                                                        </div>
                                                     </div>
                                                 ))}
                                             </div>
@@ -785,10 +791,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                                             layout: tpl.layout,
                                                                             imageUrl: tpl.imageUrl
                                                                         };
-                                                                        updateLibraryItem({
-                                                                            ...selectedItem,
-                                                                            customComponents: [...(selectedItem.customComponents || []), newComp]
-                                                                        });
+                                                                        updateLibraryItem({ ...selectedItem, customComponents: [...(selectedItem.customComponents || []), newComp] }, true);
                                                                     }}
                                                                     className="flex-1 py-1.5 bg-blue-600 text-white rounded text-[10px] font-bold hover:bg-blue-700 shadow-sm"
                                                                 >
@@ -811,21 +814,34 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
 
                                             {/* Main Editor */}
                                             <div className="flex-1 overflow-y-auto p-10 space-y-8 bg-gray-50/30">
-                                                <div className="bg-white p-4 rounded-xl border border-blue-100 shadow-sm flex items-center gap-4 group/info hover:border-blue-200 transition-all">
-                                                    <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 shadow-inner">
-                                                        <Settings className="h-5 w-5" />
-                                                    </div>
-                                                    <div className="flex-1">
-                                                        <h4 className="text-blue-900 font-bold text-xs uppercase tracking-widest">操作指南</h4>
-                                                        <p className="text-gray-500 text-[11px] mt-0.5 leading-relaxed font-medium">
-                                                            您可以添加自定义组件模块（如"电气参数"），并在每个模块中添加任意数量的键值参数。这些数据将随产品同步保存。
-                                                        </p>
-                                                    </div>
-                                                </div>
+
 
                                                 {selectedItem.customComponents?.map((comp, compIdx) => (
                                                     <div key={comp.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all overflow-hidden group">
                                                         <div className="bg-white px-6 py-5 border-b border-gray-50">
+                                                            {/* Top Left Group: Icon + Tab Name */}
+                                                            <div className="mb-4 flex items-center gap-3">
+                                                                {/* Icon */}
+                                                                <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-500 flex items-center justify-center border border-blue-100 shadow-sm">
+                                                                    <Cpu className="h-4 w-4" />
+                                                                </div>
+
+                                                                {/* Tab Name Input */}
+                                                                <div className="flex items-center gap-2 group/tabname">
+                                                                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest group-hover/tabname:text-blue-500 transition-colors">标签:</span>
+                                                                    <input
+                                                                        className="text-xs font-bold text-gray-600 focus:text-blue-700 bg-transparent focus:bg-blue-50 focus:outline-none rounded px-2 py-1 transition-all w-40 placeholder:text-gray-300"
+                                                                        value={comp.tabName || ''}
+                                                                        placeholder="未命名标签"
+                                                                        onChange={(e) => {
+                                                                            const updatedComponents = [...(selectedItem.customComponents || [])];
+                                                                            updatedComponents[compIdx].tabName = e.target.value;
+                                                                            updateLibraryItem({ ...selectedItem, customComponents: updatedComponents }, true);
+                                                                        }}
+                                                                    />
+                                                                </div>
+                                                            </div>
+
                                                             <div className="flex items-center gap-4">
                                                                 {/* Move Controls */}
                                                                 <div className="flex flex-col gap-1 pr-2 border-r border-gray-100">
@@ -834,7 +850,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                                             if (compIdx === 0) return;
                                                                             const updated = [...(selectedItem.customComponents || [])];
                                                                             [updated[compIdx - 1], updated[compIdx]] = [updated[compIdx], updated[compIdx - 1]];
-                                                                            updateLibraryItem({ ...selectedItem, customComponents: updated });
+                                                                            updateLibraryItem({ ...selectedItem, customComponents: updated }, true);
                                                                         }}
                                                                         disabled={compIdx === 0}
                                                                         className="p-1 text-gray-300 hover:text-blue-600 disabled:opacity-20 transition-colors"
@@ -846,7 +862,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                                             if (compIdx === (selectedItem.customComponents?.length || 0) - 1) return;
                                                                             const updated = [...(selectedItem.customComponents || [])];
                                                                             [updated[compIdx], updated[compIdx + 1]] = [updated[compIdx + 1], updated[compIdx]];
-                                                                            updateLibraryItem({ ...selectedItem, customComponents: updated });
+                                                                            updateLibraryItem({ ...selectedItem, customComponents: updated }, true);
                                                                         }}
                                                                         disabled={compIdx === (selectedItem.customComponents?.length || 0) - 1}
                                                                         className="p-1 text-gray-300 hover:text-blue-600 disabled:opacity-20 transition-colors"
@@ -855,23 +871,24 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                                     </button>
                                                                 </div>
 
-                                                                {/* Icon & Title */}
-                                                                <div className="w-10 h-10 rounded-xl bg-slate-50 text-slate-400 flex items-center justify-center border border-slate-100">
-                                                                    <Cpu className="h-5 w-5" />
-                                                                </div>
+
 
                                                                 <div className="flex-1">
-                                                                    <input
-                                                                        className="font-black text-lg text-gray-900 bg-transparent focus:bg-gray-50 focus:outline-none focus:ring-0 rounded px-2 py-1 transition-all w-full placeholder:text-gray-300"
-                                                                        value={comp.name}
-                                                                        placeholder="未命名组件"
-                                                                        onChange={(e) => {
-                                                                            const updatedComponents = [...(selectedItem.customComponents || [])];
-                                                                            updatedComponents[compIdx].name = e.target.value;
-                                                                            updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
-                                                                        }}
-                                                                    />
+                                                                    <div className="flex-1">
+                                                                        <input
+                                                                            className="font-black text-lg text-gray-900 bg-transparent focus:bg-gray-50 focus:outline-none focus:ring-0 rounded px-2 py-1 transition-all w-full placeholder:text-gray-300"
+                                                                            value={comp.name}
+                                                                            placeholder="例如：电气参数组件"
+                                                                            onChange={(e) => {
+                                                                                const updatedComponents = [...(selectedItem.customComponents || [])];
+                                                                                updatedComponents[compIdx].name = e.target.value;
+                                                                                updateLibraryItem({ ...selectedItem, customComponents: updatedComponents }, true);
+                                                                            }}
+                                                                        />
+                                                                    </div>
                                                                 </div>
+
+
 
                                                                 {/* Layout Toggle */}
                                                                 <div className="flex bg-gray-50 p-1 rounded-xl">
@@ -885,7 +902,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                                             onClick={() => {
                                                                                 const updated = [...(selectedItem.customComponents || [])];
                                                                                 updated[compIdx].layout = opt.id as any;
-                                                                                updateLibraryItem({ ...selectedItem, customComponents: updated });
+                                                                                updateLibraryItem({ ...selectedItem, customComponents: updated }, true);
                                                                             }}
                                                                             className={`p-2 rounded-lg transition-all ${comp.layout === opt.id || (!comp.layout && opt.id === '3-col') ? 'bg-white shadow-sm text-blue-600' : 'text-gray-400 hover:text-gray-600'}`}
                                                                             title={opt.title}
@@ -897,6 +914,28 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
 
                                                                 {/* Main Actions */}
                                                                 <div className="flex items-center gap-1 border-l border-gray-100 pl-4">
+                                                                    <label
+                                                                        className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-all cursor-pointer"
+                                                                        title={comp.imageUrl ? '更换图纸' : '上传图纸'}
+                                                                    >
+                                                                        <ImageIcon className="h-5 w-5" />
+                                                                        <input
+                                                                            type="file"
+                                                                            className="hidden"
+                                                                            accept="image/*"
+                                                                            onChange={(e) => {
+                                                                                const file = e.target.files?.[0];
+                                                                                if (!file) return;
+                                                                                const reader = new FileReader();
+                                                                                reader.onload = (event) => {
+                                                                                    const updated = [...(selectedItem.customComponents || [])];
+                                                                                    updated[compIdx].imageUrl = event.target?.result as string;
+                                                                                    updateLibraryItem({ ...selectedItem, customComponents: updated }, true);
+                                                                                };
+                                                                                reader.readAsDataURL(file);
+                                                                            }}
+                                                                        />
+                                                                    </label>
                                                                     <button
                                                                         onClick={() => {
                                                                             addTemplate({
@@ -916,7 +955,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                                     <button
                                                                         onClick={() => {
                                                                             const updatedComponents = selectedItem.customComponents?.filter(c => c.id !== comp.id);
-                                                                            updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
+                                                                            updateLibraryItem({ ...selectedItem, customComponents: updatedComponents }, true);
                                                                         }}
                                                                         className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all"
                                                                         title="删除此组件"
@@ -926,44 +965,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                                 </div>
                                                             </div>
 
-                                                            {/* Sub-settings Row */}
-                                                            <div className="mt-4 flex items-center justify-between pl-16">
-                                                                <div className="flex items-center gap-3">
-                                                                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-[0.1em]">所属标签页:</span>
-                                                                    <div className="relative group/tab">
-                                                                        <input
-                                                                            className="text-[11px] font-bold text-blue-600 bg-blue-50/50 focus:bg-blue-50 focus:outline-none border border-transparent focus:border-blue-200 rounded-lg px-3 py-1.5 transition-all w-40"
-                                                                            value={comp.tabName || ''}
-                                                                            placeholder="例如：技术规格"
-                                                                            onChange={(e) => {
-                                                                                const updatedComponents = [...(selectedItem.customComponents || [])];
-                                                                                updatedComponents[compIdx].tabName = e.target.value;
-                                                                                updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
-                                                                            }}
-                                                                        />
-                                                                    </div>
-                                                                </div>
-                                                                <label className="flex items-center gap-2 text-[10px] font-black text-gray-400 hover:text-blue-600 cursor-pointer uppercase tracking-widest transition-colors">
-                                                                    <ImageIcon className="h-3.5 w-3.5" />
-                                                                    {comp.imageUrl ? '更换预览图' : '上传图纸/原理图'}
-                                                                    <input
-                                                                        type="file"
-                                                                        className="hidden"
-                                                                        accept="image/*"
-                                                                        onChange={(e) => {
-                                                                            const file = e.target.files?.[0];
-                                                                            if (!file) return;
-                                                                            const reader = new FileReader();
-                                                                            reader.onload = (event) => {
-                                                                                const updated = [...(selectedItem.customComponents || [])];
-                                                                                updated[compIdx].imageUrl = event.target?.result as string;
-                                                                                updateLibraryItem({ ...selectedItem, customComponents: updated });
-                                                                            };
-                                                                            reader.readAsDataURL(file);
-                                                                        }}
-                                                                    />
-                                                                </label>
-                                                            </div>
+
                                                         </div>
 
                                                         <div className="p-8 space-y-6">
@@ -974,7 +976,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                                         onClick={() => {
                                                                             const updated = [...(selectedItem.customComponents || [])];
                                                                             delete updated[compIdx].imageUrl;
-                                                                            updateLibraryItem({ ...selectedItem, customComponents: updated });
+                                                                            updateLibraryItem({ ...selectedItem, customComponents: updated }, true);
                                                                         }}
                                                                         className="absolute -top-3 -right-3 p-2 bg-red-500 text-white rounded-xl opacity-0 group-hover/imgpreview:opacity-100 transition-all shadow-lg transform hover:scale-110 active:scale-95"
                                                                     >
@@ -984,15 +986,20 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                             )}
 
                                                             <div className="grid grid-cols-1 gap-2">
-                                                                <div className="flex gap-4 px-4 text-[10px] font-black text-gray-400 uppercase tracking-widest pb-1">
+                                                                {/* Fields Header */}
+                                                                <div className="flex items-center gap-4 px-2 mb-2">
+                                                                    <div className="w-6 shrink-0"></div>
+                                                                    <div className="flex-1 grid grid-cols-2 gap-4">
+                                                                        <div className="text-[10px] font-black text-gray-400 uppercase tracking-widest pl-1">属性键名 (Key)</div>
+                                                                        <div className="text-[10px] font-black text-gray-400 uppercase tracking-widest pl-1">属性内容 (Value)</div>
+                                                                    </div>
                                                                     <div className="w-8 shrink-0"></div>
-                                                                    <div className="flex-1">属性键名 (Key)</div>
-                                                                    <div className="flex-[1.5]">属性内容 (Value)</div>
-                                                                    <div className="w-10 shrink-0"></div>
                                                                 </div>
+
                                                                 {comp.fields.map((field, fieldIdx) => (
                                                                     <div key={field.id} className="flex gap-4 items-center group/field p-2 rounded-xl hover:bg-gray-50 transition-colors">
-                                                                        <div className="w-8 flex flex-col items-center opacity-0 group-hover/field:opacity-100 transition-opacity pr-2 border-r border-gray-100">
+                                                                        {/* Sort Controls */}
+                                                                        <div className="w-6 shrink-0 flex flex-col items-center opacity-0 group-hover/field:opacity-100 transition-opacity">
                                                                             <button
                                                                                 onClick={() => {
                                                                                     if (fieldIdx === 0) return;
@@ -1000,12 +1007,12 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                                                     const fields = [...updated[compIdx].fields];
                                                                                     [fields[fieldIdx - 1], fields[fieldIdx]] = [fields[fieldIdx], fields[fieldIdx - 1]];
                                                                                     updated[compIdx].fields = fields;
-                                                                                    updateLibraryItem({ ...selectedItem, customComponents: updated });
+                                                                                    updateLibraryItem({ ...selectedItem, customComponents: updated }, true);
                                                                                 }}
                                                                                 disabled={fieldIdx === 0}
-                                                                                className="p-1 text-gray-300 hover:text-blue-500 disabled:opacity-0 transition-all"
+                                                                                className="text-gray-300 hover:text-blue-500 disabled:opacity-0 transition-colors"
                                                                             >
-                                                                                <ArrowUp className="h-3 w-3" />
+                                                                                <ArrowUp className="h-3.5 w-3.5" />
                                                                             </button>
                                                                             <button
                                                                                 onClick={() => {
@@ -1014,48 +1021,87 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                                                     const fields = [...updated[compIdx].fields];
                                                                                     [fields[fieldIdx], fields[fieldIdx + 1]] = [fields[fieldIdx + 1], fields[fieldIdx]];
                                                                                     updated[compIdx].fields = fields;
-                                                                                    updateLibraryItem({ ...selectedItem, customComponents: updated });
+                                                                                    updateLibraryItem({ ...selectedItem, customComponents: updated }, true);
                                                                                 }}
                                                                                 disabled={fieldIdx === comp.fields.length - 1}
-                                                                                className="p-1 text-gray-300 hover:text-blue-500 disabled:opacity-0 transition-all"
+                                                                                className="text-gray-300 hover:text-blue-500 disabled:opacity-0 transition-colors"
                                                                             >
-                                                                                <ArrowDown className="h-3 w-3" />
+                                                                                <ArrowDown className="h-3.5 w-3.5" />
                                                                             </button>
                                                                         </div>
-                                                                        <div className="flex-1">
-                                                                            <input
-                                                                                placeholder="例如：额定电压"
-                                                                                className="w-full text-xs font-bold text-gray-900 bg-white border border-gray-200 rounded-lg px-3 py-2.5 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/5 focus:outline-none transition-all"
-                                                                                value={field.key}
-                                                                                onChange={(e) => {
-                                                                                    const updatedComponents = [...(selectedItem.customComponents || [])];
-                                                                                    updatedComponents[compIdx].fields[fieldIdx].key = e.target.value;
-                                                                                    updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
-                                                                                }}
-                                                                            />
+
+                                                                        <div className="flex-1 grid grid-cols-2 gap-4">
+                                                                            <div>
+                                                                                <input
+                                                                                    placeholder="例如：额定电压"
+                                                                                    className="w-full text-xs font-medium text-gray-700 bg-white border border-gray-200 rounded-lg px-3 py-1.5 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/5 focus:outline-none transition-all placeholder:text-gray-300"
+                                                                                    value={field.key}
+                                                                                    onChange={(e) => {
+                                                                                        const updatedComponents = [...(selectedItem.customComponents || [])];
+                                                                                        updatedComponents[compIdx].fields[fieldIdx].key = e.target.value;
+                                                                                        updateLibraryItem({ ...selectedItem, customComponents: updatedComponents }, true);
+                                                                                    }}
+                                                                                />
+                                                                            </div>
+                                                                            <div className="flex flex-col gap-2">
+                                                                                {(field.values || []).map((val, valIdx) => (
+                                                                                    <div key={valIdx} className="relative group/value flex items-center">
+                                                                                        <input
+                                                                                            placeholder="例如：24V DC"
+                                                                                            className="w-full text-xs font-medium text-gray-700 bg-white border border-gray-200 rounded-lg px-3 py-1.5 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/5 focus:outline-none transition-all placeholder:text-gray-300"
+                                                                                            value={val}
+                                                                                            onChange={(e) => {
+                                                                                                const updatedComponents = [...(selectedItem.customComponents || [])];
+                                                                                                if (!updatedComponents[compIdx].fields[fieldIdx].values) {
+                                                                                                    updatedComponents[compIdx].fields[fieldIdx].values = [''];
+                                                                                                }
+                                                                                                updatedComponents[compIdx].fields[fieldIdx].values[valIdx] = e.target.value;
+                                                                                                updateLibraryItem({ ...selectedItem, customComponents: updatedComponents }, true);
+                                                                                            }}
+                                                                                        />
+                                                                                        {(field.values?.length > 1) && (
+                                                                                            <button
+                                                                                                onClick={() => {
+                                                                                                    const updatedComponents = [...(selectedItem.customComponents || [])];
+                                                                                                    updatedComponents[compIdx].fields[fieldIdx].values.splice(valIdx, 1);
+                                                                                                    updateLibraryItem({ ...selectedItem, customComponents: updatedComponents }, true);
+                                                                                                }}
+                                                                                                className="absolute right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover/value:opacity-100 text-gray-300 hover:text-red-500 transition-colors"
+                                                                                            >
+                                                                                                <X className="h-3 w-3" />
+                                                                                            </button>
+                                                                                        )}
+                                                                                    </div>
+                                                                                ))}
+                                                                                <button
+                                                                                    onClick={() => {
+                                                                                        const updatedComponents = [...(selectedItem.customComponents || [])];
+                                                                                        if (!updatedComponents[compIdx].fields[fieldIdx].values) {
+                                                                                            updatedComponents[compIdx].fields[fieldIdx].values = [];
+                                                                                        }
+                                                                                        updatedComponents[compIdx].fields[fieldIdx].values.push('');
+                                                                                        updateLibraryItem({ ...selectedItem, customComponents: updatedComponents }, true);
+                                                                                    }}
+                                                                                    className="self-start text-[10px] items-center flex gap-1 text-blue-500 hover:text-blue-700 font-bold px-1 mt-1 opacity-50 hover:opacity-100 transition-opacity"
+                                                                                >
+                                                                                    <Plus className="h-3 w-3" /> 添加值
+                                                                                </button>
+                                                                            </div>
                                                                         </div>
-                                                                        <div className="flex-[1.5]">
-                                                                            <input
-                                                                                placeholder="例如：24V DC"
-                                                                                className="w-full text-sm font-semibold text-gray-600 bg-white border border-gray-200 rounded-lg px-3 py-2.5 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/5 focus:outline-none transition-all placeholder:font-normal placeholder:text-gray-300"
-                                                                                value={field.value}
-                                                                                onChange={(e) => {
+
+                                                                        {/* Delete Button */}
+                                                                        <div className="w-8 shrink-0 flex justify-center">
+                                                                            <button
+                                                                                onClick={() => {
                                                                                     const updatedComponents = [...(selectedItem.customComponents || [])];
-                                                                                    updatedComponents[compIdx].fields[fieldIdx].value = e.target.value;
-                                                                                    updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
+                                                                                    updatedComponents[compIdx].fields = updatedComponents[compIdx].fields.filter(f => f.id !== field.id);
+                                                                                    updateLibraryItem({ ...selectedItem, customComponents: updatedComponents }, true);
                                                                                 }}
-                                                                            />
+                                                                                className="opacity-0 group-hover/field:opacity-100 text-gray-300 hover:text-red-500 transition-all p-2 bg-transparent hover:bg-red-50 rounded-xl"
+                                                                            >
+                                                                                <X className="h-4 w-4" />
+                                                                            </button>
                                                                         </div>
-                                                                        <button
-                                                                            onClick={() => {
-                                                                                const updatedComponents = [...(selectedItem.customComponents || [])];
-                                                                                updatedComponents[compIdx].fields = updatedComponents[compIdx].fields.filter(f => f.id !== field.id);
-                                                                                updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
-                                                                            }}
-                                                                            className="opacity-0 group-hover/field:opacity-100 text-gray-300 hover:text-red-500 transition-all p-2 bg-gray-50 hover:bg-red-50 rounded-xl"
-                                                                        >
-                                                                            <X className="h-5 w-5" />
-                                                                        </button>
                                                                     </div>
                                                                 ))}
                                                             </div>
@@ -1063,8 +1109,8 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                             <button
                                                                 onClick={() => {
                                                                     const updatedComponents = [...(selectedItem.customComponents || [])];
-                                                                    updatedComponents[compIdx].fields.push({ id: uuidv4(), key: '', value: '' });
-                                                                    updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
+                                                                    updatedComponents[compIdx].fields.push({ id: uuidv4(), key: '', values: [''] });
+                                                                    updateLibraryItem({ ...selectedItem, customComponents: updatedComponents }, true);
                                                                 }}
                                                                 className="mt-6 flex items-center justify-center gap-2 w-full py-3 bg-gray-50 border border-gray-100 rounded-xl text-xs font-black text-blue-600 hover:bg-blue-50 hover:border-blue-200 transition-all uppercase tracking-widest shadow-sm"
                                                             >
@@ -1079,11 +1125,11 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                         const newComponent: CustomComponent = {
                                                             id: uuidv4(),
                                                             name: '新组件模块',
-                                                            fields: [{ id: uuidv4(), key: '参数名', value: '参数值' }],
+                                                            fields: [{ id: uuidv4(), key: '参数名', values: ['参数值'] }],
                                                             tabName: '技术参数'
                                                         };
                                                         const updatedComponents = [...(selectedItem.customComponents || []), newComponent];
-                                                        updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
+                                                        updateLibraryItem({ ...selectedItem, customComponents: updatedComponents }, true);
                                                     }}
                                                     className="w-full py-10 border-2 border-dashed border-gray-200 rounded-2xl text-gray-300 font-black hover:border-blue-400 hover:text-blue-500 hover:bg-white hover:shadow-xl hover:shadow-blue-500/5 transition-all flex flex-col items-center gap-4 group/add"
                                                 >
@@ -1261,8 +1307,8 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                                         </div>
 
                                                                         <div className={`grid gap-x-10 gap-y-8 relative z-10 ${comp.layout === '3-col' ? 'grid-cols-3' :
-                                                                                comp.layout === '2-col' ? 'grid-cols-2' :
-                                                                                    'grid-cols-1'
+                                                                            comp.layout === '2-col' ? 'grid-cols-2' :
+                                                                                'grid-cols-1'
                                                                             }`}>
                                                                             {comp.fields.map(f => (
                                                                                 <div key={f.id} className="group/fielditem">
@@ -1270,7 +1316,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                                                         {f.key || 'Parameter'}
                                                                                     </div>
                                                                                     <div className="text-gray-900 font-black text-lg border-l-4 border-slate-100 pl-4 py-1">
-                                                                                        {f.value || '-'}
+                                                                                        {(f.values || []).join(', ') || '-'}
                                                                                     </div>
                                                                                 </div>
                                                                             ))}

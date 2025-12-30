@@ -7,7 +7,7 @@ interface LibraryContextType {
   addToLibrary: (item: Omit<LibraryItem, 'id'>) => void;
   addMultipleToLibrary: (items: Omit<LibraryItem, 'id'>[]) => void;
   deleteFromLibrary: (id: string) => void;
-  updateLibraryItem: (item: LibraryItem) => void;
+  updateLibraryItem: (item: LibraryItem, silent?: boolean) => void;
   templates: CustomComponentTemplate[];
   addTemplate: (template: CustomComponentTemplate) => void;
   deleteTemplate: (id: string) => void;
