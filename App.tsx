@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useContext } from 'react';
 import { PanelType, LibraryItem, CustomComponentTemplate } from './types.ts';
 import { IoModuleIcon, DriverCardIcon, GatewayIcon, RepeaterIcon, PowerBoxIcon, TerminalResistorIcon, WireHarnessClipIcon, CableEndCoverIcon, PushInRivetIcon, SystemAccessoryIcon, ElectricRollerIcon } from './constants.tsx';
+import { v4 as uuidv4 } from 'uuid';
 import IoModulePanel from './components/IoModulePanel.tsx';
 import DriverCardPanel from './components/DriverCardPanel.tsx';
 import GatewayPanel from './components/GatewayPanel.tsx';
@@ -91,15 +92,37 @@ const AppContent: React.FC = () => {
     addToast('模板已删除', 'success');
   }, [addToast]);
 
+  const updateTemplate = useCallback((template: CustomComponentTemplate) => {
+    setTemplates(prev => prev.map(t => t.id === template.id ? template : t));
+  }, []);
+
   const addToLibrary = useCallback((item: Omit<LibraryItem, 'id'>) => {
     if (library.some(existingItem => existingItem.generatedName === item.generatedName)) {
       addToast('型号已存在，无需添加。', 'info');
       return;
     }
-    const newItem = { ...item, id: new Date().toISOString() };
+
+    // Include global components
+    const globalComponents = templates
+      .filter(t => t.isGlobal)
+      .map(t => ({
+        id: uuidv4(),
+        name: t.name,
+        fields: t.fields.map(f => ({ ...f, id: uuidv4() })),
+        tabName: t.tabName,
+        layout: t.layout,
+        imageUrl: t.imageUrl
+      }));
+
+    const newItem = {
+      ...item,
+      id: new Date().toISOString(),
+      customComponents: [...(item.customComponents || []), ...globalComponents]
+    };
+
     setLibrary(prev => [...prev, newItem].sort((a, b) => panelOrder.indexOf(a.panelType) - panelOrder.indexOf(b.panelType)));
     addToast(`${newItem.generatedName} 已成功添加到库中!`, 'success');
-  }, [library, addToast]);
+  }, [library, templates, addToast]);
 
   const addMultipleToLibrary = useCallback((items: Omit<LibraryItem, 'id'>[]) => {
     const newItems = items.filter(item => !library.some(existingItem => existingItem.generatedName === item.generatedName));
@@ -107,10 +130,27 @@ const AppContent: React.FC = () => {
       addToast('所有导入的型号都已存在，无需添加。', 'info');
       return;
     }
-    const itemsWithIds = newItems.map(item => ({ ...item, id: new Date().toISOString() + Math.random() }));
+
+    // Include global components for each new item
+    const globalComponents = templates
+      .filter(t => t.isGlobal)
+      .map(t => ({
+        id: uuidv4(),
+        name: t.name,
+        fields: t.fields.map(f => ({ ...f, id: uuidv4() })),
+        tabName: t.tabName,
+        layout: t.layout,
+        imageUrl: t.imageUrl
+      }));
+
+    const itemsWithIds = newItems.map((item, idx) => ({
+      ...item,
+      id: new Date().toISOString() + Math.random() + idx,
+      customComponents: [...(item.customComponents || []), ...globalComponents.map(gc => ({ ...gc, id: uuidv4() }))]
+    }));
     setLibrary(prev => [...prev, ...itemsWithIds].sort((a, b) => panelOrder.indexOf(a.panelType) - panelOrder.indexOf(b.panelType)));
     addToast(`${itemsWithIds.length} 个新型号已成功添加到库中!`, 'success');
-  }, [library, addToast]);
+  }, [library, templates, addToast]);
 
   const deleteFromLibrary = useCallback((id: string) => {
     setLibrary(library => library.filter(item => item.id !== id));
@@ -183,8 +223,9 @@ const AppContent: React.FC = () => {
     updateLibraryItem,
     templates,
     addTemplate,
-    deleteTemplate
-  }), [addToLibrary, addMultipleToLibrary, deleteFromLibrary, updateLibraryItem, templates, addTemplate, deleteTemplate]);
+    deleteTemplate,
+    updateTemplate
+  }), [addToLibrary, addMultipleToLibrary, deleteFromLibrary, updateLibraryItem, templates, addTemplate, deleteTemplate, updateTemplate]);
 
   const panelConfig = [
     { type: 'panel', data: { type: PanelType.IoModule, label: 'IO模块', icon: <IoModuleIcon className="h-5 w-5" /> } },

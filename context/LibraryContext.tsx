@@ -11,6 +11,7 @@ interface LibraryContextType {
   templates: CustomComponentTemplate[];
   addTemplate: (template: CustomComponentTemplate) => void;
   deleteTemplate: (id: string) => void;
+  updateTemplate: (template: CustomComponentTemplate) => void;
 }
 
 export const LibraryContext = createContext<LibraryContextType | undefined>(undefined);

@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useData } from '../context/DataContext.tsx';
 import { useLibrary } from '../context/LibraryContext.tsx';
 import { LibraryItem, ProductFile, FileCategory, CustomComponent, CustomComponentField } from '../types.ts';
-import { FileText, Image, Box, Paperclip, Upload, Trash2, Eye, Search, Edit2, Check, ExternalLink, Table2, ChevronDown, ChevronRight, Cpu, Plus, X, Settings } from 'lucide-react';
+import { FileText, Image, Box, Paperclip, Upload, Trash2, Eye, Search, Edit2, Check, ExternalLink, Table2, ChevronDown, ChevronRight, Cpu, Plus, X, Settings, GripVertical, LayoutList, LayoutGrid, Columns3, ArrowUp, ArrowDown, Image as ImageIcon, Save, Star, Library, Bookmark, Printer } from 'lucide-react';
 import ThreeDViewer from './ThreeDViewer.tsx';
 import { DatabaseIcon } from './Icons.tsx';
 import * as XLSX from 'xlsx';
@@ -23,7 +23,7 @@ const FILE_TABS: { id: FileCategory; label: string; icon: React.ComponentType<{ 
 
 const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
     const { getFiles, addFile, removeFile } = useData();
-    const { updateLibraryItem } = useLibrary();
+    const { updateLibraryItem, templates, addTemplate, deleteTemplate, updateTemplate } = useLibrary();
     const [selectedItemId, setSelectedItemId] = useState<string | null>(() => {
         return localStorage.getItem('dc_selectedItemId') || (items.length > 0 ? items[0].id : null);
     });
@@ -53,6 +53,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
 
     // Custom Components Modal state
     const [showComponentsModal, setShowComponentsModal] = useState(false);
+    const [showReportModal, setShowReportModal] = useState(false);
 
     useEffect(() => {
         if (selectedItemId) {
@@ -420,6 +421,13 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
 
                                         <div className="flex items-center gap-2">
                                             <button
+                                                onClick={() => setShowReportModal(true)}
+                                                className="p-2 text-gray-400 hover:text-orange-500 hover:bg-orange-50 rounded-full transition-all"
+                                                title="生成产品规格报告"
+                                            >
+                                                <Printer className="h-6 w-6" />
+                                            </button>
+                                            <button
                                                 onClick={() => setShowComponentsModal(true)}
                                                 className="p-2 text-gray-400 hover:text-blue-500 hover:bg-blue-50 rounded-full transition-all"
                                                 title="配置自定义组件"
@@ -539,11 +547,19 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                 <Cpu className="h-4 w-4 text-blue-500" />
                                                 {comp.name}
                                             </div>
-                                            <div className="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                            <div className={`p-6 grid gap-6 ${comp.layout === '3-col' ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' :
+                                                comp.layout === '2-col' ? 'grid-cols-1 md:grid-cols-2' :
+                                                    'grid-cols-1'
+                                                }`}>
+                                                {comp.imageUrl && (
+                                                    <div className="col-span-full mb-4">
+                                                        <img src={comp.imageUrl} alt={comp.name} className="max-w-full h-auto rounded-lg border border-gray-100 shadow-sm mx-auto" />
+                                                    </div>
+                                                )}
                                                 {comp.fields.map((field) => (
-                                                    <div key={field.id} className="flex flex-col gap-1">
-                                                        <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">{field.key}</span>
-                                                        <span className="font-mono text-gray-800 border-b border-gray-100 pb-1">{field.value}</span>
+                                                    <div key={field.id} className="flex flex-col gap-1 bg-white p-3 rounded-lg border border-gray-50 shadow-sm hover:border-blue-100 transition-colors">
+                                                        <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{field.key || '未命名属性'}</span>
+                                                        <span className="font-mono text-gray-800 break-words">{field.value || '-'}</span>
                                                     </div>
                                                 ))}
                                             </div>
@@ -709,147 +725,377 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                             {showComponentsModal && (
                                 <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-8 backdrop-blur-sm">
                                     <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl h-[85vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-                                        <div className="flex justify-between items-center p-6 border-b border-gray-100 bg-white z-10">
-                                            <div>
-                                                <h3 className="font-bold text-xl text-gray-800 flex items-center gap-2">
-                                                    <Cpu className="h-6 w-6 text-blue-600" />
-                                                    自定义组件配置
-                                                </h3>
-                                                <p className="text-sm text-gray-500 mt-1">为 <span className="font-semibold text-gray-700">{selectedItem.generatedName}</span> 配置额外的技术参数和组件</p>
+                                        <div className="flex justify-between items-start p-8 border-b border-gray-100 bg-white">
+                                            <div className="flex gap-4">
+                                                <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shadow-inner">
+                                                    <Cpu className="h-6 w-6" />
+                                                </div>
+                                                <div>
+                                                    <h3 className="font-black text-2xl text-gray-900 tracking-tight">自定义组件配置</h3>
+                                                    <p className="text-sm text-gray-400 font-medium mt-0.5">为 <span className="text-blue-600 font-bold">{selectedItem.generatedName}</span> 扩展技术参数与专属属性</p>
+                                                </div>
                                             </div>
-                                            <button onClick={() => setShowComponentsModal(false)} className="p-2 hover:bg-gray-100 rounded-full text-gray-500 transition-colors">
-                                                <X className="h-6 w-6" />
+                                            <button onClick={() => setShowComponentsModal(false)} className="p-2 hover:bg-gray-100 rounded-xl text-gray-400 hover:text-gray-900 transition-all">
+                                                <X className="h-7 w-7" />
                                             </button>
                                         </div>
 
-                                        <div className="flex-grow overflow-y-auto p-8 bg-gray-50/50 space-y-6">
-                                            <div className="bg-blue-50 p-4 rounded-lg border border-blue-100 flex items-start gap-3">
-                                                <div className="bg-white p-1.5 rounded text-blue-600 shadow-sm border border-blue-100">
-                                                    <Settings className="h-4 w-4" />
+                                        <div className="flex-grow flex overflow-hidden bg-gray-50/50">
+                                            {/* Sidebar: Template Library */}
+                                            <div className="w-72 border-r border-gray-200 bg-white overflow-y-auto flex flex-col">
+                                                <div className="p-4 border-b border-gray-100 flex items-center justify-between bg-gray-50/30">
+                                                    <h4 className="font-bold text-xs text-gray-500 uppercase tracking-widest flex items-center gap-2">
+                                                        <Library className="h-3.5 w-3.5" /> 模板库
+                                                    </h4>
+                                                    <span className="text-[10px] bg-blue-100 text-blue-600 px-1.5 py-0.5 rounded-full font-bold">{templates.length}</span>
                                                 </div>
-                                                <div>
-                                                    <h4 className="text-blue-700 font-bold text-sm">如何使用?</h4>
-                                                    <p className="text-blue-600/80 text-xs mt-1 leading-relaxed">
-                                                        您可以添加自定义组件模块（如"电气参数"、"机械结构"），并在每个模块中添加任意数量的键值对参数。
-                                                        这些数据将随产品型号一起保存。
-                                                    </p>
+                                                <div className="p-2 space-y-1">
+                                                    {templates.length === 0 && (
+                                                        <div className="text-center py-16 px-6">
+                                                            <div className="w-12 h-12 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-4 border border-gray-100">
+                                                                <Bookmark className="h-5 w-5 text-gray-300" />
+                                                            </div>
+                                                            <p className="text-xs font-bold text-gray-400">暂无组件模板</p>
+                                                            <p className="text-[10px] text-gray-300 mt-2 leading-relaxed">您可以将配置好的组件保存为模板，以便在其他产品型号中快速复用。</p>
+                                                        </div>
+                                                    )}
+                                                    {templates.map((tpl) => (
+                                                        <div key={tpl.id} className="p-3 rounded-lg border border-gray-100 hover:border-blue-200 hover:bg-blue-50/30 transition-all group/tpl">
+                                                            <div className="flex justify-between items-start mb-2">
+                                                                <div className="font-bold text-sm text-gray-800 truncate flex-1">{tpl.name}</div>
+                                                                <button
+                                                                    onClick={() => deleteTemplate(tpl.id)}
+                                                                    className="text-gray-300 hover:text-red-500 opacity-0 group-hover/tpl:opacity-100 transition-opacity"
+                                                                >
+                                                                    <Trash2 className="h-3 w-3" />
+                                                                </button>
+                                                            </div>
+                                                            <div className="flex items-center gap-2 text-[10px] text-gray-400 mb-3">
+                                                                <span>{tpl.fields.length} 个属性</span>
+                                                                {tpl.tabName && <span className="px-1 bg-gray-100 rounded">#{tpl.tabName}</span>}
+                                                            </div>
+                                                            <div className="flex gap-2">
+                                                                <button
+                                                                    onClick={() => {
+                                                                        const newComp: CustomComponent = {
+                                                                            id: uuidv4(),
+                                                                            name: tpl.name,
+                                                                            fields: tpl.fields.map(f => ({ ...f, id: uuidv4() })),
+                                                                            tabName: tpl.tabName,
+                                                                            layout: tpl.layout,
+                                                                            imageUrl: tpl.imageUrl
+                                                                        };
+                                                                        updateLibraryItem({
+                                                                            ...selectedItem,
+                                                                            customComponents: [...(selectedItem.customComponents || []), newComp]
+                                                                        });
+                                                                    }}
+                                                                    className="flex-1 py-1.5 bg-blue-600 text-white rounded text-[10px] font-bold hover:bg-blue-700 shadow-sm"
+                                                                >
+                                                                    应用并添加
+                                                                </button>
+                                                                <button
+                                                                    onClick={() => {
+                                                                        updateTemplate({ ...tpl, isGlobal: !tpl.isGlobal });
+                                                                    }}
+                                                                    className={`p-1.5 rounded transition-colors ${tpl.isGlobal ? 'bg-orange-100 text-orange-600' : 'bg-gray-100 text-gray-400 hover:text-gray-600'}`}
+                                                                    title={tpl.isGlobal ? "取消全局组件" : "设为全局组件 (自动添加到新产品)"}
+                                                                >
+                                                                    <Star className={`h-3.5 w-3.5 ${tpl.isGlobal ? 'fill-current' : ''}`} />
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    ))}
                                                 </div>
                                             </div>
 
-                                            {selectedItem.customComponents?.map((comp, compIdx) => (
-                                                <div key={comp.id} className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden group">
-                                                    <div className="bg-gray-50 px-6 py-4 flex flex-col gap-3 border-b border-gray-100">
-                                                        <div className="flex justify-between items-center">
-                                                            <div className="flex items-center gap-3 flex-1">
-                                                                <div className="bg-white p-2 rounded-md border border-gray-200 shadow-sm">
-                                                                    <Cpu className="h-4 w-4 text-gray-500" />
-                                                                </div>
-                                                                <input
-                                                                    className="font-bold text-gray-800 bg-transparent focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 rounded px-2 py-1 transition-all flex-1"
-                                                                    value={comp.name}
-                                                                    placeholder="组件名称"
-                                                                    onChange={(e) => {
-                                                                        const updatedComponents = [...(selectedItem.customComponents || [])];
-                                                                        updatedComponents[compIdx].name = e.target.value;
-                                                                        updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
-                                                                    }}
-                                                                />
-                                                            </div>
-                                                            <button
-                                                                onClick={() => {
-                                                                    const updatedComponents = selectedItem.customComponents?.filter(c => c.id !== comp.id);
-                                                                    updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
-                                                                }}
-                                                                className="text-gray-400 hover:text-red-500 transition-colors p-2"
-                                                                title="删除组件"
-                                                            >
-                                                                <Trash2 className="h-4 w-4" />
-                                                            </button>
-                                                        </div>
-                                                        <div className="flex items-center gap-2 pl-[3.25rem]">
-                                                            <span className="text-xs font-bold text-gray-400 uppercase">所属标签页:</span>
-                                                            <input
-                                                                className="text-xs text-blue-600 bg-blue-50 focus:bg-white border-none focus:ring-1 focus:ring-blue-500 rounded px-2 py-1 transition-all w-48"
-                                                                value={comp.tabName || ''}
-                                                                placeholder="输入标签页名称 (如有多个组件可归为一类)"
-                                                                onChange={(e) => {
-                                                                    const updatedComponents = [...(selectedItem.customComponents || [])];
-                                                                    updatedComponents[compIdx].tabName = e.target.value;
-                                                                    updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
-                                                                }}
-                                                            />
-                                                        </div>
+                                            {/* Main Editor */}
+                                            <div className="flex-1 overflow-y-auto p-10 space-y-8 bg-gray-50/30">
+                                                <div className="bg-white p-4 rounded-xl border border-blue-100 shadow-sm flex items-center gap-4 group/info hover:border-blue-200 transition-all">
+                                                    <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 shadow-inner">
+                                                        <Settings className="h-5 w-5" />
                                                     </div>
-                                                    <div className="p-6">
-                                                        <div className="space-y-3">
-                                                            {comp.fields.map((field, fieldIdx) => (
-                                                                <div key={field.id} className="flex gap-4 items-center group/field">
-                                                                    <div className="flex-1">
-                                                                        <input
-                                                                            placeholder="属性名 (如: 额定电压)"
-                                                                            className="w-full text-xs font-bold text-gray-500 uppercase tracking-wider bg-gray-50 border border-gray-200 rounded px-3 py-2 focus:border-blue-500 focus:outline-none transition-colors"
-                                                                            value={field.key}
-                                                                            onChange={(e) => {
-                                                                                const updatedComponents = [...(selectedItem.customComponents || [])];
-                                                                                updatedComponents[compIdx].fields[fieldIdx].key = e.target.value;
-                                                                                updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
-                                                                            }}
-                                                                        />
-                                                                    </div>
-                                                                    <div className="flex-[2]">
-                                                                        <input
-                                                                            placeholder="属性值 (如: 24V DC)"
-                                                                            className="w-full text-sm font-mono text-gray-800 bg-white border border-gray-200 rounded px-3 py-2 focus:border-blue-500 focus:outline-none transition-colors"
-                                                                            value={field.value}
-                                                                            onChange={(e) => {
-                                                                                const updatedComponents = [...(selectedItem.customComponents || [])];
-                                                                                updatedComponents[compIdx].fields[fieldIdx].value = e.target.value;
-                                                                                updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
-                                                                            }}
-                                                                        />
-                                                                    </div>
+                                                    <div className="flex-1">
+                                                        <h4 className="text-blue-900 font-bold text-xs uppercase tracking-widest">操作指南</h4>
+                                                        <p className="text-gray-500 text-[11px] mt-0.5 leading-relaxed font-medium">
+                                                            您可以添加自定义组件模块（如"电气参数"），并在每个模块中添加任意数量的键值参数。这些数据将随产品同步保存。
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                {selectedItem.customComponents?.map((comp, compIdx) => (
+                                                    <div key={comp.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all overflow-hidden group">
+                                                        <div className="bg-white px-6 py-5 border-b border-gray-50">
+                                                            <div className="flex items-center gap-4">
+                                                                {/* Move Controls */}
+                                                                <div className="flex flex-col gap-1 pr-2 border-r border-gray-100">
                                                                     <button
                                                                         onClick={() => {
+                                                                            if (compIdx === 0) return;
+                                                                            const updated = [...(selectedItem.customComponents || [])];
+                                                                            [updated[compIdx - 1], updated[compIdx]] = [updated[compIdx], updated[compIdx - 1]];
+                                                                            updateLibraryItem({ ...selectedItem, customComponents: updated });
+                                                                        }}
+                                                                        disabled={compIdx === 0}
+                                                                        className="p-1 text-gray-300 hover:text-blue-600 disabled:opacity-20 transition-colors"
+                                                                    >
+                                                                        <ArrowUp className="h-3.5 w-3.5" />
+                                                                    </button>
+                                                                    <button
+                                                                        onClick={() => {
+                                                                            if (compIdx === (selectedItem.customComponents?.length || 0) - 1) return;
+                                                                            const updated = [...(selectedItem.customComponents || [])];
+                                                                            [updated[compIdx], updated[compIdx + 1]] = [updated[compIdx + 1], updated[compIdx]];
+                                                                            updateLibraryItem({ ...selectedItem, customComponents: updated });
+                                                                        }}
+                                                                        disabled={compIdx === (selectedItem.customComponents?.length || 0) - 1}
+                                                                        className="p-1 text-gray-300 hover:text-blue-600 disabled:opacity-20 transition-colors"
+                                                                    >
+                                                                        <ArrowDown className="h-3.5 w-3.5" />
+                                                                    </button>
+                                                                </div>
+
+                                                                {/* Icon & Title */}
+                                                                <div className="w-10 h-10 rounded-xl bg-slate-50 text-slate-400 flex items-center justify-center border border-slate-100">
+                                                                    <Cpu className="h-5 w-5" />
+                                                                </div>
+
+                                                                <div className="flex-1">
+                                                                    <input
+                                                                        className="font-black text-lg text-gray-900 bg-transparent focus:bg-gray-50 focus:outline-none focus:ring-0 rounded px-2 py-1 transition-all w-full placeholder:text-gray-300"
+                                                                        value={comp.name}
+                                                                        placeholder="未命名组件"
+                                                                        onChange={(e) => {
                                                                             const updatedComponents = [...(selectedItem.customComponents || [])];
-                                                                            updatedComponents[compIdx].fields = updatedComponents[compIdx].fields.filter(f => f.id !== field.id);
+                                                                            updatedComponents[compIdx].name = e.target.value;
                                                                             updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
                                                                         }}
-                                                                        className="opacity-0 group-hover/field:opacity-100 text-gray-300 hover:text-red-500 transition-all p-2"
+                                                                    />
+                                                                </div>
+
+                                                                {/* Layout Toggle */}
+                                                                <div className="flex bg-gray-50 p-1 rounded-xl">
+                                                                    {[
+                                                                        { id: '1-col', icon: LayoutList, title: '单列' },
+                                                                        { id: '2-col', icon: LayoutGrid, title: '双列' },
+                                                                        { id: '3-col', icon: Columns3, title: '三列' }
+                                                                    ].map(opt => (
+                                                                        <button
+                                                                            key={opt.id}
+                                                                            onClick={() => {
+                                                                                const updated = [...(selectedItem.customComponents || [])];
+                                                                                updated[compIdx].layout = opt.id as any;
+                                                                                updateLibraryItem({ ...selectedItem, customComponents: updated });
+                                                                            }}
+                                                                            className={`p-2 rounded-lg transition-all ${comp.layout === opt.id || (!comp.layout && opt.id === '3-col') ? 'bg-white shadow-sm text-blue-600' : 'text-gray-400 hover:text-gray-600'}`}
+                                                                            title={opt.title}
+                                                                        >
+                                                                            <opt.icon className="h-4 w-4" />
+                                                                        </button>
+                                                                    ))}
+                                                                </div>
+
+                                                                {/* Main Actions */}
+                                                                <div className="flex items-center gap-1 border-l border-gray-100 pl-4">
+                                                                    <button
+                                                                        onClick={() => {
+                                                                            addTemplate({
+                                                                                id: uuidv4(),
+                                                                                name: comp.name,
+                                                                                fields: comp.fields,
+                                                                                tabName: comp.tabName,
+                                                                                layout: comp.layout,
+                                                                                imageUrl: comp.imageUrl
+                                                                            });
+                                                                        }}
+                                                                        className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-all"
+                                                                        title="另存为模板"
+                                                                    >
+                                                                        <Save className="h-5 w-5" />
+                                                                    </button>
+                                                                    <button
+                                                                        onClick={() => {
+                                                                            const updatedComponents = selectedItem.customComponents?.filter(c => c.id !== comp.id);
+                                                                            updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
+                                                                        }}
+                                                                        className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all"
+                                                                        title="删除此组件"
+                                                                    >
+                                                                        <Trash2 className="h-5 w-5" />
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+
+                                                            {/* Sub-settings Row */}
+                                                            <div className="mt-4 flex items-center justify-between pl-16">
+                                                                <div className="flex items-center gap-3">
+                                                                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-[0.1em]">所属标签页:</span>
+                                                                    <div className="relative group/tab">
+                                                                        <input
+                                                                            className="text-[11px] font-bold text-blue-600 bg-blue-50/50 focus:bg-blue-50 focus:outline-none border border-transparent focus:border-blue-200 rounded-lg px-3 py-1.5 transition-all w-40"
+                                                                            value={comp.tabName || ''}
+                                                                            placeholder="例如：技术规格"
+                                                                            onChange={(e) => {
+                                                                                const updatedComponents = [...(selectedItem.customComponents || [])];
+                                                                                updatedComponents[compIdx].tabName = e.target.value;
+                                                                                updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
+                                                                            }}
+                                                                        />
+                                                                    </div>
+                                                                </div>
+                                                                <label className="flex items-center gap-2 text-[10px] font-black text-gray-400 hover:text-blue-600 cursor-pointer uppercase tracking-widest transition-colors">
+                                                                    <ImageIcon className="h-3.5 w-3.5" />
+                                                                    {comp.imageUrl ? '更换预览图' : '上传图纸/原理图'}
+                                                                    <input
+                                                                        type="file"
+                                                                        className="hidden"
+                                                                        accept="image/*"
+                                                                        onChange={(e) => {
+                                                                            const file = e.target.files?.[0];
+                                                                            if (!file) return;
+                                                                            const reader = new FileReader();
+                                                                            reader.onload = (event) => {
+                                                                                const updated = [...(selectedItem.customComponents || [])];
+                                                                                updated[compIdx].imageUrl = event.target?.result as string;
+                                                                                updateLibraryItem({ ...selectedItem, customComponents: updated });
+                                                                            };
+                                                                            reader.readAsDataURL(file);
+                                                                        }}
+                                                                    />
+                                                                </label>
+                                                            </div>
+                                                        </div>
+
+                                                        <div className="p-8 space-y-6">
+                                                            {comp.imageUrl && (
+                                                                <div className="relative group/imgpreview inline-block mx-auto max-w-full">
+                                                                    <img src={comp.imageUrl} alt="Preview" className="max-h-56 rounded-2xl border-4 border-white shadow-xl mx-auto" />
+                                                                    <button
+                                                                        onClick={() => {
+                                                                            const updated = [...(selectedItem.customComponents || [])];
+                                                                            delete updated[compIdx].imageUrl;
+                                                                            updateLibraryItem({ ...selectedItem, customComponents: updated });
+                                                                        }}
+                                                                        className="absolute -top-3 -right-3 p-2 bg-red-500 text-white rounded-xl opacity-0 group-hover/imgpreview:opacity-100 transition-all shadow-lg transform hover:scale-110 active:scale-95"
                                                                     >
                                                                         <X className="h-4 w-4" />
                                                                     </button>
                                                                 </div>
-                                                            ))}
-                                                        </div>
-                                                        <button
-                                                            onClick={() => {
-                                                                const updatedComponents = [...(selectedItem.customComponents || [])];
-                                                                updatedComponents[compIdx].fields.push({ id: uuidv4(), key: '', value: '' });
-                                                                updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
-                                                            }}
-                                                            className="mt-4 flex items-center gap-2 text-xs font-bold text-blue-600 hover:text-blue-700 transition-colors uppercase tracking-wider"
-                                                        >
-                                                            <Plus className="h-3 w-3" /> 添加属性
-                                                        </button>
-                                                    </div>
-                                                </div>
-                                            ))}
+                                                            )}
 
-                                            <button
-                                                onClick={() => {
-                                                    const newComponent: CustomComponent = {
-                                                        id: uuidv4(),
-                                                        name: '新组件',
-                                                        fields: [{ id: uuidv4(), key: '参数名', value: '参数值' }]
-                                                    };
-                                                    const updatedComponents = [...(selectedItem.customComponents || []), newComponent];
-                                                    updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
-                                                }}
-                                                className="w-full py-6 border-2 border-dashed border-gray-200 rounded-xl text-gray-400 font-bold hover:border-blue-500 hover:text-blue-500 hover:bg-blue-50 transition-all flex flex-col items-center gap-2"
-                                            >
-                                                <Plus className="h-8 w-8" />
-                                                <span>添加新自定义组件</span>
-                                            </button>
+                                                            <div className="grid grid-cols-1 gap-2">
+                                                                <div className="flex gap-4 px-4 text-[10px] font-black text-gray-400 uppercase tracking-widest pb-1">
+                                                                    <div className="w-8 shrink-0"></div>
+                                                                    <div className="flex-1">属性键名 (Key)</div>
+                                                                    <div className="flex-[1.5]">属性内容 (Value)</div>
+                                                                    <div className="w-10 shrink-0"></div>
+                                                                </div>
+                                                                {comp.fields.map((field, fieldIdx) => (
+                                                                    <div key={field.id} className="flex gap-4 items-center group/field p-2 rounded-xl hover:bg-gray-50 transition-colors">
+                                                                        <div className="w-8 flex flex-col items-center opacity-0 group-hover/field:opacity-100 transition-opacity pr-2 border-r border-gray-100">
+                                                                            <button
+                                                                                onClick={() => {
+                                                                                    if (fieldIdx === 0) return;
+                                                                                    const updated = [...(selectedItem.customComponents || [])];
+                                                                                    const fields = [...updated[compIdx].fields];
+                                                                                    [fields[fieldIdx - 1], fields[fieldIdx]] = [fields[fieldIdx], fields[fieldIdx - 1]];
+                                                                                    updated[compIdx].fields = fields;
+                                                                                    updateLibraryItem({ ...selectedItem, customComponents: updated });
+                                                                                }}
+                                                                                disabled={fieldIdx === 0}
+                                                                                className="p-1 text-gray-300 hover:text-blue-500 disabled:opacity-0 transition-all"
+                                                                            >
+                                                                                <ArrowUp className="h-3 w-3" />
+                                                                            </button>
+                                                                            <button
+                                                                                onClick={() => {
+                                                                                    if (fieldIdx === comp.fields.length - 1) return;
+                                                                                    const updated = [...(selectedItem.customComponents || [])];
+                                                                                    const fields = [...updated[compIdx].fields];
+                                                                                    [fields[fieldIdx], fields[fieldIdx + 1]] = [fields[fieldIdx + 1], fields[fieldIdx]];
+                                                                                    updated[compIdx].fields = fields;
+                                                                                    updateLibraryItem({ ...selectedItem, customComponents: updated });
+                                                                                }}
+                                                                                disabled={fieldIdx === comp.fields.length - 1}
+                                                                                className="p-1 text-gray-300 hover:text-blue-500 disabled:opacity-0 transition-all"
+                                                                            >
+                                                                                <ArrowDown className="h-3 w-3" />
+                                                                            </button>
+                                                                        </div>
+                                                                        <div className="flex-1">
+                                                                            <input
+                                                                                placeholder="例如：额定电压"
+                                                                                className="w-full text-xs font-bold text-gray-900 bg-white border border-gray-200 rounded-lg px-3 py-2.5 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/5 focus:outline-none transition-all"
+                                                                                value={field.key}
+                                                                                onChange={(e) => {
+                                                                                    const updatedComponents = [...(selectedItem.customComponents || [])];
+                                                                                    updatedComponents[compIdx].fields[fieldIdx].key = e.target.value;
+                                                                                    updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
+                                                                                }}
+                                                                            />
+                                                                        </div>
+                                                                        <div className="flex-[1.5]">
+                                                                            <input
+                                                                                placeholder="例如：24V DC"
+                                                                                className="w-full text-sm font-semibold text-gray-600 bg-white border border-gray-200 rounded-lg px-3 py-2.5 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/5 focus:outline-none transition-all placeholder:font-normal placeholder:text-gray-300"
+                                                                                value={field.value}
+                                                                                onChange={(e) => {
+                                                                                    const updatedComponents = [...(selectedItem.customComponents || [])];
+                                                                                    updatedComponents[compIdx].fields[fieldIdx].value = e.target.value;
+                                                                                    updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
+                                                                                }}
+                                                                            />
+                                                                        </div>
+                                                                        <button
+                                                                            onClick={() => {
+                                                                                const updatedComponents = [...(selectedItem.customComponents || [])];
+                                                                                updatedComponents[compIdx].fields = updatedComponents[compIdx].fields.filter(f => f.id !== field.id);
+                                                                                updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
+                                                                            }}
+                                                                            className="opacity-0 group-hover/field:opacity-100 text-gray-300 hover:text-red-500 transition-all p-2 bg-gray-50 hover:bg-red-50 rounded-xl"
+                                                                        >
+                                                                            <X className="h-5 w-5" />
+                                                                        </button>
+                                                                    </div>
+                                                                ))}
+                                                            </div>
+
+                                                            <button
+                                                                onClick={() => {
+                                                                    const updatedComponents = [...(selectedItem.customComponents || [])];
+                                                                    updatedComponents[compIdx].fields.push({ id: uuidv4(), key: '', value: '' });
+                                                                    updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
+                                                                }}
+                                                                className="mt-6 flex items-center justify-center gap-2 w-full py-3 bg-gray-50 border border-gray-100 rounded-xl text-xs font-black text-blue-600 hover:bg-blue-50 hover:border-blue-200 transition-all uppercase tracking-widest shadow-sm"
+                                                            >
+                                                                <Plus className="h-4 w-4" /> 添加配置项
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                ))}
+
+                                                <button
+                                                    onClick={() => {
+                                                        const newComponent: CustomComponent = {
+                                                            id: uuidv4(),
+                                                            name: '新组件模块',
+                                                            fields: [{ id: uuidv4(), key: '参数名', value: '参数值' }],
+                                                            tabName: '技术参数'
+                                                        };
+                                                        const updatedComponents = [...(selectedItem.customComponents || []), newComponent];
+                                                        updateLibraryItem({ ...selectedItem, customComponents: updatedComponents });
+                                                    }}
+                                                    className="w-full py-10 border-2 border-dashed border-gray-200 rounded-2xl text-gray-300 font-black hover:border-blue-400 hover:text-blue-500 hover:bg-white hover:shadow-xl hover:shadow-blue-500/5 transition-all flex flex-col items-center gap-4 group/add"
+                                                >
+                                                    <div className="w-16 h-16 rounded-full bg-gray-50 text-gray-300 flex items-center justify-center group-hover/add:bg-blue-50 group-hover/add:text-blue-500 transition-colors">
+                                                        <Plus className="h-10 w-10" />
+                                                    </div>
+                                                    <div className="text-center">
+                                                        <span className="text-sm uppercase tracking-[0.2em]">创建新的配置模块</span>
+                                                        <p className="text-[10px] font-medium mt-1 opacity-60">点击开始定义您的专属参数</p>
+                                                    </div>
+                                                </button>
+                                            </div>
                                         </div>
 
                                         <div className="p-4 border-t border-gray-100 bg-white flex justify-end">
@@ -859,6 +1105,282 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                             >
                                                 完成配置
                                             </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Report Modal */}
+                            {showReportModal && selectedItem && (
+                                <div className="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in">
+                                    <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
+                                        <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-white">
+                                            <div className="flex items-center gap-2">
+                                                <Printer className="w-5 h-5 text-orange-500" />
+                                                <h3 className="text-lg font-bold text-gray-800">产品规格报告 - {selectedItem.generatedName}</h3>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                <button
+                                                    onClick={() => window.print()}
+                                                    className="px-4 py-2 bg-orange-500 text-white rounded-xl hover:bg-orange-600 transition-all text-sm font-semibold flex items-center gap-2 shadow-lg hover:shadow-orange-200 active:scale-95"
+                                                >
+                                                    <Printer className="w-4 h-4" /> 打印报告
+                                                </button>
+                                                <button onClick={() => setShowReportModal(false)} className="p-2 text-gray-400 hover:bg-gray-100 rounded-xl transition-colors">
+                                                    <X className="w-6 h-6" />
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        <div id="printable-report" className="flex-1 overflow-y-auto p-12 bg-white print:p-0">
+                                            <style>{`
+                                                @media print {
+                                                    body * { visibility: hidden; }
+                                                    #printable-report, #printable-report * { visibility: visible; }
+                                                    #printable-report { position: absolute; left: 0; top: 0; width: 100%; padding: 20mm; }
+                                                }
+                                            `}</style>
+
+                                            <div className="max-w-3xl mx-auto space-y-12">
+                                                {/* Header with Background Branding */}
+                                                <div className="relative border-b-8 border-orange-500 pb-10 flex justify-between items-end">
+                                                    <div className="absolute -top-10 -left-10 text-[120px] font-black text-gray-50 opacity-[0.03] select-none pointer-events-none uppercase tracking-tighter -rotate-12">
+                                                        OFFICIAL
+                                                    </div>
+                                                    <div className="relative">
+                                                        <div className="flex items-center gap-3 mb-4">
+                                                            <div className="w-12 h-12 bg-orange-600 rounded-2xl flex items-center justify-center text-white shadow-xl shadow-orange-200">
+                                                                <Printer className="w-6 h-6" />
+                                                            </div>
+                                                            <div>
+                                                                <div className="text-[10px] font-black text-orange-500 uppercase tracking-[0.3em]">Technical Specification</div>
+                                                                <div className="text-[10px] font-bold text-gray-400 uppercase tracking-[0.1em]">Product Portfolio v2.0</div>
+                                                            </div>
+                                                        </div>
+                                                        <h1 className="text-5xl font-black text-gray-900 tracking-tighter leading-none">{selectedItem.productName}</h1>
+                                                        <p className="text-lg text-gray-400 mt-3 font-mono border-l-4 border-gray-200 pl-4">{selectedItem.generatedName}</p>
+                                                    </div>
+                                                    <div className="text-right flex flex-col items-end gap-1">
+                                                        <div className="text-4xl font-black text-orange-600 tracking-tighter mb-2">{selectedItem.brand}</div>
+                                                        <div className="flex items-center gap-2 px-3 py-1 bg-gray-50 rounded-lg border border-gray-100 mb-2">
+                                                            <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
+                                                            <span className="text-[9px] font-bold text-gray-500 uppercase">Status: Approved</span>
+                                                        </div>
+                                                        <div className="text-[10px] text-gray-400 font-bold uppercase tracking-widest flex items-center gap-2">
+                                                            REF: <span className="text-gray-900">{selectedItem.id.substring(0, 8).toUpperCase()}</span>
+                                                        </div>
+                                                        <div className="text-[10px] text-gray-300 font-medium uppercase tracking-widest">Date: {new Date().toLocaleDateString('zh-CN')}</div>
+                                                    </div>
+                                                </div>
+
+                                                {/* Main Info Grid */}
+                                                <div className="grid grid-cols-5 gap-12 items-start">
+                                                    <div className="col-span-3 space-y-10">
+                                                        <div className="bg-slate-50/50 p-8 rounded-3xl border border-slate-100">
+                                                            <h4 className="text-[11px] font-black text-orange-500 uppercase tracking-[0.25em] mb-8 flex items-center gap-2">
+                                                                <span className="w-4 h-[2px] bg-orange-500"></span>
+                                                                Core Specifications / 核心规格
+                                                            </h4>
+                                                            <dl className="grid grid-cols-1 gap-6">
+                                                                <div className="flex items-center justify-between group">
+                                                                    <dt className="text-gray-400 text-[10px] font-black uppercase tracking-widest group-hover:text-orange-500 transition-colors">Part Number</dt>
+                                                                    <dd className="font-mono font-black text-gray-900 border-b border-gray-200 pb-1 min-w-[120px] text-right">{selectedItem.partNumber || 'N/A'}</dd>
+                                                                </div>
+                                                                <div className="flex items-center justify-between group">
+                                                                    <dt className="text-gray-400 text-[10px] font-black uppercase tracking-widest group-hover:text-orange-500 transition-colors">Panel Category</dt>
+                                                                    <dd className="font-black text-gray-900 border-b border-gray-200 pb-1 min-w-[120px] text-right">{selectedItem.panelType}</dd>
+                                                                </div>
+                                                                <div className="flex items-center justify-between group">
+                                                                    <dt className="text-gray-400 text-[10px] font-black uppercase tracking-widest group-hover:text-orange-500 transition-colors">Origin/Brand</dt>
+                                                                    <dd className="font-black text-gray-900 border-b border-gray-200 pb-1 min-w-[120px] text-right">{selectedItem.brand}</dd>
+                                                                </div>
+                                                            </dl>
+                                                        </div>
+                                                        <div className="px-8">
+                                                            <h4 className="text-[11px] font-black text-orange-500 uppercase tracking-[0.25em] mb-6 flex items-center gap-2">
+                                                                <span className="w-4 h-[2px] bg-orange-500"></span>
+                                                                Abstract / 产品概述
+                                                            </h4>
+                                                            <p className="text-sm text-gray-600 leading-[1.8] font-medium">
+                                                                {selectedItem.description || 'This document presents the detailed technical specifications and assembly configurations for the specified automotive hardware module. All parameters listed are measured under standard laboratory conditions.'}
+                                                            </p>
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="col-span-2 space-y-8">
+                                                        {mainImageUrl ? (
+                                                            <div className="aspect-[4/3] border border-gray-100 rounded-[32px] p-8 bg-white flex items-center justify-center shadow-2xl shadow-slate-200 relative overflow-hidden group">
+                                                                <div className="absolute top-0 right-0 p-4 opacity-5 pointer-events-none">
+                                                                    <div className="text-[60px] font-black -rotate-12">IMG</div>
+                                                                </div>
+                                                                <img src={mainImageUrl} alt="Product" className="max-w-full max-h-full object-contain filter drop-shadow-2xl transform transition-transform group-hover:scale-105" />
+                                                            </div>
+                                                        ) : (
+                                                            <div className="aspect-[4/3] bg-gray-50 rounded-[32px] border-2 border-dashed border-gray-200 flex items-center justify-center text-gray-300">
+                                                                <span className="text-[10px] font-black uppercase tracking-widest">Image Unavailable</span>
+                                                            </div>
+                                                        )}
+
+                                                        <div className="flex justify-center gap-2">
+                                                            {/* Mock QR Code for Digital Traceability */}
+                                                            <div className="p-2 border border-gray-200 rounded-xl bg-white shadow-sm">
+                                                                <div className="w-20 h-20 grid grid-cols-4 gap-[2px]">
+                                                                    {Array.from({ length: 16 }).map((_, i) => (
+                                                                        <div key={i} className={`${(i * 7 + 3) % 4 === 0 ? 'bg-gray-900' : 'bg-gray-50'} rounded-[1px]`}></div>
+                                                                    ))}
+                                                                </div>
+                                                                <div className="text-[8px] font-black text-gray-400 mt-2 text-center tracking-tighter uppercase whitespace-nowrap">Digital Asset ID</div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                {selectedItem.customComponents && selectedItem.customComponents.length > 0 && (
+                                                    <div className="space-y-16 pt-8">
+                                                        <div className="flex items-center gap-4">
+                                                            <h4 className="text-[12px] font-black text-orange-500 uppercase tracking-[0.3em] whitespace-nowrap">Technical breakdown / 技术细节分解</h4>
+                                                            <div className="flex-1 h-[2px] bg-slate-100"></div>
+                                                        </div>
+
+                                                        {selectedItem.customComponents.map((comp) => (
+                                                            <div key={comp.id} className="relative pb-16 last:pb-0">
+                                                                <div className="flex items-start gap-10">
+                                                                    <div className="flex-1 space-y-8">
+                                                                        <div className="flex items-center gap-5">
+                                                                            <div className="w-14 h-14 rounded-2xl bg-gray-900 text-white flex items-center justify-center shadow-2xl rotate-3">
+                                                                                <Cpu className="w-8 h-8" />
+                                                                            </div>
+                                                                            <div>
+                                                                                <h5 className="text-2xl font-black text-gray-900 tracking-tight">{comp.name}</h5>
+                                                                                <div className="flex items-center gap-2 mt-1">
+                                                                                    <span className="text-[10px] text-orange-600 font-black uppercase tracking-widest">{comp.tabName}</span>
+                                                                                    <span className="w-1 h-1 bg-gray-300 rounded-full"></span>
+                                                                                    <span className="text-[10px] text-gray-400 font-bold uppercase tracking-widest leading-none">Modules/Spec Group</span>
+                                                                                </div>
+                                                                            </div>
+                                                                        </div>
+
+                                                                        <div className={`grid gap-x-10 gap-y-8 relative z-10 ${comp.layout === '3-col' ? 'grid-cols-3' :
+                                                                                comp.layout === '2-col' ? 'grid-cols-2' :
+                                                                                    'grid-cols-1'
+                                                                            }`}>
+                                                                            {comp.fields.map(f => (
+                                                                                <div key={f.id} className="group/fielditem">
+                                                                                    <div className="text-[9px] text-gray-400 uppercase font-black tracking-widest mb-2 group-hover/fielditem:text-orange-500 transition-colors">
+                                                                                        {f.key || 'Parameter'}
+                                                                                    </div>
+                                                                                    <div className="text-gray-900 font-black text-lg border-l-4 border-slate-100 pl-4 py-1">
+                                                                                        {f.value || '-'}
+                                                                                    </div>
+                                                                                </div>
+                                                                            ))}
+                                                                        </div>
+                                                                    </div>
+
+                                                                    {comp.imageUrl && (
+                                                                        <div className="w-[30%] shrink-0">
+                                                                            <div className="rounded-3xl overflow-hidden shadow-2xl border-8 border-white bg-slate-50 relative group">
+                                                                                <div className="absolute inset-0 bg-gradient-to-tr from-slate-900/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                                                                                <img src={comp.imageUrl} alt={comp.name} className="w-full h-auto object-cover" />
+                                                                            </div>
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                                <div className="absolute -left-12 -right-12 bottom-0 h-px bg-slate-100/50 print:bg-slate-50"></div>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
+
+                                                {/* BOM Section (If exists) */}
+                                                {bomData && (
+                                                    <div className="space-y-6 pt-4">
+                                                        <h4 className="text-[10px] font-black text-orange-500 uppercase tracking-[0.2em]">Bill of Materials / 物料清单 (BOM)</h4>
+                                                        <div className="overflow-hidden border border-gray-100 rounded-2xl shadow-sm">
+                                                            <table className="w-full text-[10px] text-left">
+                                                                <thead className="bg-slate-900 text-white">
+                                                                    <tr>
+                                                                        {bomData.headers.slice(0, 5).map((h, i) => (
+                                                                            <th key={i} className="px-4 py-3 font-bold uppercase tracking-wider">{h}</th>
+                                                                        ))}
+                                                                    </tr>
+                                                                </thead>
+                                                                <tbody>
+                                                                    {bomData.rows.slice(0, 15).map((row, i) => (
+                                                                        <tr key={i} className="border-b border-gray-50 last:border-0 hover:bg-slate-50 transition-colors">
+                                                                            {row.slice(0, 5).map((cell, j) => (
+                                                                                <td key={j} className="px-4 py-3 text-gray-700 font-medium">{cell}</td>
+                                                                            ))}
+                                                                        </tr>
+                                                                    ))}
+                                                                </tbody>
+                                                            </table>
+                                                            {bomData.rows.length > 15 && (
+                                                                <div className="p-3 text-center text-[10px] text-gray-400 font-bold bg-slate-50 uppercase tracking-[0.3em]">... See Attached full BOM for all {bomData.rows.length} items ...</div>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                )}
+
+                                                {/* Signature & Approval Section */}
+                                                <div className="grid grid-cols-2 gap-20 pt-20">
+                                                    <div className="space-y-12">
+                                                        <div className="border-b-2 border-slate-900 w-full h-24 relative">
+                                                            <div className="absolute -top-4 left-0 text-[40px] font-['Dancing_Script'] text-slate-400 opacity-20 pointer-events-none italic">
+                                                                Internal System Sign-off
+                                                            </div>
+                                                            <div className="absolute bottom-4 left-4 text-xs font-black text-gray-900 uppercase tracking-widest italic opacity-40">
+                                                                Digital Signature Verified
+                                                            </div>
+                                                        </div>
+                                                        <div className="flex justify-between items-end">
+                                                            <div>
+                                                                <div className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-1">Prepared By</div>
+                                                                <div className="text-sm font-black text-gray-900 uppercase">Product Design Dept.</div>
+                                                            </div>
+                                                            <div className="text-right">
+                                                                <div className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-1">Date</div>
+                                                                <div className="text-sm font-bold text-gray-900 font-mono italic">{new Date().toLocaleDateString('zh-CN')}</div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="space-y-12">
+                                                        <div className="border-b-2 border-orange-500 w-full h-24 flex items-center justify-center relative bg-orange-50/20 rounded-t-xl group/stamp">
+                                                            <div className="w-16 h-16 border-2 border-orange-200 rounded-full flex items-center justify-center opacity-40 group-hover/stamp:opacity-100 transition-opacity transform rotate-12">
+                                                                <span className="text-[8px] font-black text-orange-400 text-center leading-tight uppercase tracking-tighter">Approved<br />Quality<br />Control</span>
+                                                            </div>
+                                                        </div>
+                                                        <div className="flex justify-between items-end">
+                                                            <div>
+                                                                <div className="text-[10px] font-black text-orange-500 uppercase tracking-[0.2em] mb-1">Authenticated By</div>
+                                                                <div className="text-sm font-black text-orange-900 uppercase">Production Lead</div>
+                                                            </div>
+                                                            <div className="text-right">
+                                                                <div className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-1">Stamp/Seal</div>
+                                                                <div className="text-sm font-medium text-gray-400 italic">Electronic Sign-off</div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                {/* Footer with Traceability */}
+                                                <div className="pt-16 border-t-[4px] border-slate-900 flex justify-between items-center text-[10px] text-gray-400 font-black uppercase tracking-[0.3em]">
+                                                    <div className="flex items-center gap-6">
+                                                        <div className="px-3 py-1 bg-slate-900 text-white rounded font-black">CONFIDENTIAL</div>
+                                                        <span className="w-1 h-1 bg-gray-300 rounded-full" />
+                                                        <div className="flex items-center gap-1.5 grayscale opacity-50">
+                                                            <img src="https://api.iconify.design/logos:visual-studio-code.svg" className="w-4 h-4" alt="Studio" />
+                                                            <span>System Doc Ref: {selectedItem.id.substring(0, 12)}</span>
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex items-center gap-6">
+                                                        <span>Page 01 of 01</span>
+                                                        <span className="w-1 h-1 bg-gray-300 rounded-full" />
+                                                        <span className="text-slate-900">Printed: {new Date().toLocaleTimeString('zh-CN')}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>

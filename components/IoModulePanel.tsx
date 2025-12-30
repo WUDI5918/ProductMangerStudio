@@ -5,6 +5,7 @@ import { usePermission } from '../context/PermissionContext.tsx';
 import { PanelType } from '../types.ts';
 import { AddToLibraryIcon } from './Icons.tsx';
 import { useToast } from '../context/ToastContext.tsx';
+import { Bookmark, Cpu } from 'lucide-react';
 
 interface SelectOption { value: string; label: string; }
 
@@ -42,9 +43,10 @@ const IoModulePanel: React.FC<{ initialState?: any }> = ({ initialState }) => {
   const [productName, setProductName] = useState('');
   const [brand, setBrand] = useState('济南威图');
   const [explanation, setExplanation] = useState<React.ReactNode>(null);
-  const { addToLibrary } = useLibrary();
+  const { addToLibrary, templates } = useLibrary();
   const { permissionMode } = usePermission();
   const { addToast } = useToast();
+  const [selectedCustomFields, setSelectedCustomFields] = useState<string[]>([]);
 
   useEffect(() => {
     if (initialState) {
@@ -62,8 +64,19 @@ const IoModulePanel: React.FC<{ initialState?: any }> = ({ initialState }) => {
     const { commInterface, powerInterface, material, diCount, diType, diPower, doCount, doType, doPower } = formState;
     const diConfig = diCount === '0' ? `I0NA` : `I${diCount}${diType}${diPower}`;
     const doConfig = doCount === '0' ? `O0NA` : `O${doCount}${doType}${doPower}`;
-    const name = `${commInterface}${powerInterface}${material}-${diConfig}-${doConfig}`;
+    let name = `${commInterface}${powerInterface}${material}-${diConfig}-${doConfig}`;
+
+    // Append custom fields
+    const customSuffix = selectedCustomFields.map(fieldId => {
+      const [tplId, fId] = fieldId.split(':');
+      const tpl = templates.find(t => t.id === tplId);
+      const field = tpl?.fields.find(f => f.id === fId);
+      return field ? `_${field.value}` : '';
+    }).join('');
+
+    name += customSuffix;
     setGeneratedName(name);
+
     let newProductName = 'IO模块';
     if (diCount !== '0' && doCount === '0') newProductName = '输入模块';
     else if (diCount === '0' && doCount !== '0') newProductName = '输出模块';
@@ -81,7 +94,7 @@ const IoModulePanel: React.FC<{ initialState?: any }> = ({ initialState }) => {
         <li className="flex items-start"><strong className="w-24 shrink-0">DO配置:</strong> <span>{doExp}</span></li>
       </ul>
     );
-  }, [formState]);
+  }, [formState, selectedCustomFields, templates]);
 
   useEffect(() => {
     generateContent();
@@ -135,6 +148,50 @@ const IoModulePanel: React.FC<{ initialState?: any }> = ({ initialState }) => {
               )}
             </div>
           </div>
+
+          {/* Custom Rule Section */}
+          {templates.filter(t => t.isGlobal).length > 0 && (
+            <div className="border-t border-gray-100 pt-6 mt-2">
+              <div className="flex items-center gap-2 mb-4">
+                <Bookmark className="w-4 h-4 text-orange-500" />
+                <label className="block text-[11px] font-black text-gray-400 uppercase tracking-[0.2em]">附加命名后缀 / Global Suffixes</label>
+              </div>
+              <div className="space-y-4">
+                {templates.filter(t => t.isGlobal).map(tpl => (
+                  <div key={tpl.id} className="bg-slate-50/50 p-3 rounded-xl border border-slate-100 group">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Cpu className="w-3.5 h-3.5 text-gray-400 group-hover:text-orange-500 transition-colors" />
+                      <div className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">{tpl.name}</div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {tpl.fields.map(field => (
+                        <label key={field.id} className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all cursor-pointer select-none ${selectedCustomFields.includes(`${tpl.id}:${field.id}`)
+                          ? 'bg-orange-500 border-orange-600 text-white shadow-lg shadow-orange-200 scale-[1.02]'
+                          : 'bg-white border-gray-200 text-gray-600 hover:border-orange-300 hover:bg-orange-50'
+                          }`}>
+                          <input
+                            type="checkbox"
+                            className="hidden"
+                            checked={selectedCustomFields.includes(`${tpl.id}:${field.id}`)}
+                            onChange={(e) => {
+                              const key = `${tpl.id}:${field.id}`;
+                              if (e.target.checked) {
+                                setSelectedCustomFields(prev => [...prev, key]);
+                              } else {
+                                setSelectedCustomFields(prev => prev.filter(k => k !== key));
+                              }
+                            }}
+                          />
+                          <span className="text-[10px] font-black uppercase tracking-tight">{field.key}:</span>
+                          <span className={`${selectedCustomFields.includes(`${tpl.id}:${field.id}`) ? 'text-white' : 'text-gray-900'} text-xs font-bold`}>{field.value}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </section>
       <section className="bg-gray-50 p-6 rounded-lg flex flex-col border border-gray-200">
