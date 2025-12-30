@@ -66,6 +66,52 @@ const iconMap = ICON_OPTIONS.reduce((acc, curr) => {
     return acc;
 }, {} as Record<string, React.ComponentType<{ className?: string }>>);
 
+// Custom Delete Confirmation Modal
+const DeleteConfirmationModal: React.FC<{
+    isOpen: boolean;
+    onClose: () => void;
+    onConfirm: () => void;
+    itemName?: string;
+}> = ({ isOpen, onClose, onConfirm, itemName }) => {
+    if (!isOpen) return null;
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 transform transition-all scale-100 opacity-100 border border-gray-100">
+                <div className="flex items-start gap-4">
+                    <div className="flex-shrink-0 bg-red-50 p-3 rounded-full">
+                        <Trash2 className="w-6 h-6 text-red-500" />
+                    </div>
+                    <div className="flex-grow">
+                        <h3 className="text-lg font-bold text-gray-900 mb-2">确认删除?</h3>
+                        <p className="text-sm text-gray-500 leading-relaxed mb-4">
+                            您确定要删除型号 <span className="font-medium text-gray-800">{itemName}</span> 的所有数据吗？
+                        </p>
+                        <div className="bg-orange-50 border border-orange-100 rounded-lg p-3 text-xs text-orange-700 mb-6 flex items-start gap-2">
+                            <span className="font-bold">注意:</span>
+                            <span>此操作将永久删除该型号关联的所有图纸、BOM和技术文档，且无法撤销。</span>
+                        </div>
+                    </div>
+                </div>
+                <div className="flex justify-end gap-3">
+                    <button
+                        onClick={onClose}
+                        className="px-4 py-2 bg-white border border-gray-200 text-gray-700 text-sm font-medium rounded-lg hover:bg-gray-50 hover:text-gray-900 transition-colors focus:outline-none focus:ring-2 focus:ring-gray-200"
+                    >
+                        取消
+                    </button>
+                    <button
+                        onClick={onConfirm}
+                        className="px-4 py-2 bg-red-600 text-white text-sm font-medium rounded-lg hover:bg-red-700 shadow-sm shadow-red-200 transition-all focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-1"
+                    >
+                        确认删除
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
 const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
     const { getFiles, addFile, removeFile } = useData();
     const { updateLibraryItem: syncLibraryItem, templates, addTemplate, deleteTemplate, updateTemplate } = useLibrary();
@@ -73,6 +119,10 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
     // Independent Dataset Management
     const [datasets, setDatasets] = useState<(LibraryItem & { createdAt: string })[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+
+    // Delete Modal State
+    const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+    const [itemToDelete, setItemToDelete] = useState<{ id: string; name: string } | null>(null);
 
     const fetchDatasets = async () => {
         // Only set loading true if it's the very first load or explicit reload logic
@@ -113,14 +163,27 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
         e.preventDefault();
         e.stopPropagation();
 
-        if (window.confirm('确定要删除该型号的所有数据（如图纸、BOM等）吗？此操作无法撤销。')) {
-            await dbService.deleteDataset(id);
-            if (selectedItemId === id) {
-                setSelectedItemId(null);
-            }
-            // Immediate local remove
-            setDatasets(prev => prev.filter(d => d.id !== id));
+        const item = datasets.find(d => d.id === id);
+        if (item) {
+            setItemToDelete({ id: item.id, name: item.generatedName });
+            setDeleteModalOpen(true);
         }
+    };
+
+    const confirmDeleteDataset = async () => {
+        if (!itemToDelete) return;
+
+        const id = itemToDelete.id;
+        await dbService.deleteDataset(id);
+
+        if (selectedItemId === id) {
+            setSelectedItemId(null);
+        }
+        // Immediate local remove
+        setDatasets(prev => prev.filter(d => d.id !== id));
+
+        setDeleteModalOpen(false);
+        setItemToDelete(null);
     };
 
     const [selectedItemId, setSelectedItemId] = useState<string | null>(() => {
@@ -2012,6 +2075,13 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                     </div>
                 )}
             </div>
+
+            <DeleteConfirmationModal
+                isOpen={deleteModalOpen}
+                onClose={() => setDeleteModalOpen(false)}
+                onConfirm={confirmDeleteDataset}
+                itemName={itemToDelete?.name}
+            />
         </div >
     );
 };
