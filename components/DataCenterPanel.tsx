@@ -2,11 +2,14 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useData } from '../context/DataContext.tsx';
 import { useLibrary } from '../context/LibraryContext.tsx';
 import { LibraryItem, ProductFile, FileCategory, CustomComponent, CustomComponentField } from '../types.ts';
-import { FileText, Image, Box, Paperclip, Upload, Trash2, Eye, Search, Edit2, Check, ExternalLink, Table2, ChevronDown, ChevronRight, Cpu, Plus, X, Settings, GripVertical, LayoutList, LayoutGrid, Columns3, ArrowUp, ArrowDown, Image as ImageIcon, Save, Star, Library, Bookmark, Printer, Zap, Activity, Layers, Aperture, Command, Database, Server, HardDrive, Shield, Terminal, Cable, Plug, Ruler, Scale, FlaskConical, Gem, Wrench, Hammer, Thermometer, Droplets } from 'lucide-react';
+import { FileText, Image, Box, Paperclip, Upload, Trash2, Eye, Search, Edit2, Check, ExternalLink, Table2, ChevronDown, ChevronRight, Cpu, Plus, X, Settings, GripVertical, LayoutList, LayoutGrid, Columns3, ArrowUp, ArrowDown, Image as ImageIcon, Save, Star, Library, Bookmark, Printer, Zap, Activity, Layers, Aperture, Command, Database, Server, HardDrive, Shield, Terminal, Cable, Plug, Ruler, Scale, FlaskConical, Gem, Wrench, Hammer, Thermometer, Droplets, Download } from 'lucide-react';
 import ThreeDViewer from './ThreeDViewer.tsx';
 import { DatabaseIcon } from './Icons.tsx';
 import * as XLSX from 'xlsx';
 import { v4 as uuidv4 } from 'uuid';
+import Cropper from 'react-easy-crop';
+import getCroppedImg from '../utils/cropImage';
+import html2pdf from 'html2pdf.js';
 
 interface DataCenterPanelProps {
     items: LibraryItem[];
@@ -56,6 +59,12 @@ const getComponentIcon = (iconName?: string) => {
     return found ? found.icon : Cpu;
 };
 
+// Create a map for quick lookup needed in the report rendering
+const iconMap = ICON_OPTIONS.reduce((acc, curr) => {
+    acc[curr.id] = curr.icon;
+    return acc;
+}, {} as Record<string, React.ComponentType<{ className?: string }>>);
+
 const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
     const { getFiles, addFile, removeFile } = useData();
     const { updateLibraryItem, templates, addTemplate, deleteTemplate, updateTemplate } = useLibrary();
@@ -88,9 +97,65 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
 
     // Custom Components Modal state
     const [showComponentsModal, setShowComponentsModal] = useState(false);
+
     const [showReportModal, setShowReportModal] = useState(false);
+    const [showReportSettings, setShowReportSettings] = useState(false);
     const [expandedComponents, setExpandedComponents] = useState<Set<string>>(new Set());
     const [activeIconPickerId, setActiveIconPickerId] = useState<string | null>(null);
+    const [imageObjectFit, setImageObjectFit] = useState<'contain' | 'cover' | 'fill'>('contain');
+
+    // Cropper State
+    const [imageSrc, setImageSrc] = useState<string | null>(null);
+
+    // Report Footer State
+    const [reportPreparedBy, setReportPreparedBy] = useState('Product Design Dept.');
+    const [reportAuthenticatedBy, setReportAuthenticatedBy] = useState('Production Lead');
+    const [crop, setCrop] = useState({ x: 0, y: 0 });
+    const [zoom, setZoom] = useState(1);
+    const [rotation, setRotation] = useState(0);
+    const [aspect, setAspect] = useState(1);
+    const [croppedAreaPixels, setCroppedAreaPixels] = useState<any>(null);
+    const [isCropping, setIsCropping] = useState(false);
+
+    const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+    const handleImageUploadTrigger = () => {
+        if (isEditing && fileInputRef.current) {
+            fileInputRef.current.click();
+        }
+    };
+
+    const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (file) {
+            const url = URL.createObjectURL(file);
+            setImageSrc(url);
+            setIsCropping(true);
+            // setMainImageUrl(url); // Moved to crop confirm
+        }
+        // Reset input
+        e.target.value = '';
+    };
+
+    const onCropComplete = (croppedArea: any, croppedAreaPixels: any) => {
+        setCroppedAreaPixels(croppedAreaPixels);
+    };
+
+    const handleCropConfirm = async () => {
+        if (!imageSrc || !croppedAreaPixels) return;
+        try {
+            const croppedImage = await getCroppedImg(
+                imageSrc,
+                croppedAreaPixels,
+                rotation
+            );
+            setMainImageUrl(croppedImage);
+            setIsCropping(false);
+            setImageSrc(null); // Cleanup
+        } catch (e) {
+            console.error(e);
+        }
+    };
 
     useEffect(() => {
         // Expand all components by default when item changes
@@ -411,14 +476,57 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                         <div className="p-8 border-b border-gray-100 bg-white">
                             <div className="flex gap-10">
                                 {/* Left: Image Preview Section */}
-                                <div className="w-72 flex-shrink-0">
-                                    <div className="aspect-square w-72 bg-white rounded-xl border border-gray-100 shadow-lg overflow-hidden flex items-center justify-center p-4 group relative">
+                                <div className="w-72 flex-shrink-0 relative group/image">
+                                    <div
+                                        className={`aspect-square w-72 overflow-hidden flex items-center justify-center relative cursor-default ${isEditing ? 'cursor-pointer hover:border-blue-300 hover:ring-2 hover:ring-blue-50 transition-all border border-transparent rounded-xl' : ''}`}
+                                        onDoubleClick={handleImageUploadTrigger}
+                                        title={isEditing ? "双击上传图片" : ""}
+                                    >
+                                        <input
+                                            type="file"
+                                            ref={fileInputRef}
+                                            className="hidden"
+                                            accept="image/*"
+                                            onChange={handleImageFileChange}
+                                        />
                                         {mainImageUrl ? (
-                                            <img src={mainImageUrl} alt="Product Main" className="max-w-full max-h-full object-contain transition-transform group-hover:scale-105" />
+                                            <img
+                                                src={mainImageUrl}
+                                                alt="Product Main"
+                                                className={`w-full h-full transition-transform duration-500 ${isEditing ? '' : 'group-hover/image:scale-105'}`}
+                                                style={{ objectFit: imageObjectFit }}
+                                            />
                                         ) : (
                                             <div className="flex flex-col items-center justify-center text-gray-300">
                                                 <Image className="h-20 w-20 mb-2 opacity-20" />
-                                                <span className="text-sm font-medium opacity-50">暂无产品图</span>
+                                                <span className="text-sm font-medium opacity-50">{isEditing ? '双击上传' : '暂无产品图'}</span>
+                                            </div>
+                                        )}
+
+                                        {/* Image Settings Overlay (Edit Mode Only) */}
+                                        {isEditing && (
+                                            <div className="absolute top-2 right-2 flex gap-1 bg-white/90 backdrop-blur rounded-lg shadow-sm border border-gray-100 p-1 opacity-0 group-hover/image:opacity-100 transition-opacity">
+                                                <button
+                                                    onClick={(e) => { e.stopPropagation(); setImageObjectFit('contain'); }}
+                                                    className={`p-1.5 rounded ${imageObjectFit === 'contain' ? 'bg-blue-100 text-blue-600' : 'text-gray-400 hover:text-gray-600'}`}
+                                                    title="完整显示 (Contain)"
+                                                >
+                                                    <Box className="w-3.5 h-3.5" />
+                                                </button>
+                                                <button
+                                                    onClick={(e) => { e.stopPropagation(); setImageObjectFit('cover'); }}
+                                                    className={`p-1.5 rounded ${imageObjectFit === 'cover' ? 'bg-blue-100 text-blue-600' : 'text-gray-400 hover:text-gray-600'}`}
+                                                    title="填充裁剪 (Cover)"
+                                                >
+                                                    <Image className="w-3.5 h-3.5" />
+                                                </button>
+                                                <button
+                                                    onClick={(e) => { e.stopPropagation(); setImageObjectFit('fill'); }}
+                                                    className={`p-1.5 rounded ${imageObjectFit === 'fill' ? 'bg-blue-100 text-blue-600' : 'text-gray-400 hover:text-gray-600'}`}
+                                                    title="拉伸填充 (Fill)"
+                                                >
+                                                    <LayoutGrid className="w-3.5 h-3.5" />
+                                                </button>
                                             </div>
                                         )}
                                     </div>
@@ -437,8 +545,6 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                             ))}
                                         </div>
                                     )}
-
-                                    {/* 3D View Shortcut */}
 
                                 </div>
 
@@ -1241,6 +1347,86 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                 </div>
                             )}
 
+                            {/* Image Cropper Modal */}
+                            {isCropping && imageSrc && (
+                                <div className="fixed inset-0 bg-black/80 z-[70] flex flex-col animate-in fade-in duration-200">
+                                    <div className="flex-1 relative bg-black/20" style={{ backgroundImage: 'linear-gradient(45deg, #ccc 25%, transparent 25%), linear-gradient(-45deg, #ccc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #ccc 75%), linear-gradient(-45deg, transparent 75%, #ccc 75%)', backgroundSize: '20px 20px', backgroundPosition: '0 0, 0 10px, 10px -10px, -10px 0px' }}>
+                                        <Cropper
+                                            image={imageSrc}
+                                            crop={crop}
+                                            zoom={zoom}
+                                            rotation={rotation}
+                                            aspect={aspect}
+                                            onCropChange={setCrop}
+                                            onCropComplete={onCropComplete}
+                                            onZoomChange={setZoom}
+                                            onRotationChange={setRotation}
+                                            restrictPosition={false}
+                                            objectFit="contain"
+                                        />
+                                    </div>
+                                    <div className="bg-white px-8 py-6 flex flex-col gap-6 border-t border-gray-100 z-50">
+                                        <div className="flex gap-8">
+                                            <div className="flex-1 max-w-xs">
+                                                <label className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">缩放 (Zoom)</label>
+                                                <input
+                                                    type="range"
+                                                    value={zoom}
+                                                    min={0.1}
+                                                    max={3}
+                                                    step={0.1}
+                                                    aria-labelledby="Zoom"
+                                                    onChange={(e) => setZoom(Number(e.target.value))}
+                                                    className="w-full h-1 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-orange-500"
+                                                />
+                                            </div>
+                                            <div className="flex-1 max-w-xs">
+                                                <label className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">旋转 (Rotation)</label>
+                                                <input
+                                                    type="range"
+                                                    value={rotation}
+                                                    min={0}
+                                                    max={360}
+                                                    step={1}
+                                                    aria-labelledby="Rotation"
+                                                    onChange={(e) => setRotation(Number(e.target.value))}
+                                                    className="w-full h-1 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-500"
+                                                />
+                                            </div>
+                                        </div>
+
+                                        <div className="flex items-center justify-between">
+                                            <div className="flex gap-2">
+                                                {[1, 4 / 3, 16 / 9, 2 / 3].map((ratio) => (
+                                                    <button
+                                                        key={ratio}
+                                                        onClick={() => setAspect(ratio)}
+                                                        className={`px-3 py-1.5 rounded text-xs font-bold transition-colors ${aspect === ratio ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+                                                    >
+                                                        {ratio === 1 ? '1:1' : ratio === 4 / 3 ? '4:3' : ratio === 16 / 9 ? '16:9' : '2:3'}
+                                                    </button>
+                                                ))}
+                                            </div>
+
+                                            <div className="flex gap-3">
+                                                <button
+                                                    onClick={() => { setIsCropping(false); setImageSrc(null); }}
+                                                    className="px-6 py-2.5 rounded-xl border border-gray-200 text-gray-600 font-bold hover:bg-gray-100 transition-colors"
+                                                >
+                                                    取消
+                                                </button>
+                                                <button
+                                                    onClick={handleCropConfirm}
+                                                    className="px-6 py-2.5 rounded-xl bg-orange-500 text-white font-bold hover:bg-orange-600 shadow-lg hover:shadow-orange-200 transition-all active:scale-95"
+                                                >
+                                                    确认裁剪
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
                             {/* Report Modal */}
                             {showReportModal && selectedItem && (
                                 <div className="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4 backdrop-blur-sm animate-in fade-in">
@@ -1252,65 +1438,166 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                             </div>
                                             <div className="flex items-center gap-2">
                                                 <button
-                                                    onClick={() => window.print()}
-                                                    className="px-4 py-2 bg-orange-500 text-white rounded-xl hover:bg-orange-600 transition-all text-sm font-semibold flex items-center gap-2 shadow-lg hover:shadow-orange-200 active:scale-95"
+                                                    onClick={() => setShowReportSettings(true)}
+                                                    className="px-4 py-2 bg-white text-gray-700 border border-gray-200 rounded-xl hover:bg-gray-50 transition-all text-sm font-semibold flex items-center gap-2 shadow-sm"
                                                 >
-                                                    <Printer className="w-4 h-4" /> 打印报告
+                                                    <Settings className="w-4 h-4" /> 设置
                                                 </button>
+                                                <div className="relative group">
+                                                    <button
+                                                        className="px-4 py-2 bg-blue-500 text-white rounded-xl hover:bg-blue-600 transition-all text-sm font-semibold flex items-center gap-2 shadow-lg hover:shadow-blue-200 active:scale-95"
+                                                    >
+                                                        <Download className="w-4 h-4" /> 导出
+                                                        <ChevronDown className="w-3 h-3" />
+                                                    </button>
+                                                    <div className="absolute right-0 top-full mt-1 bg-white rounded-xl shadow-xl border border-gray-100 overflow-hidden opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50 min-w-[140px]">
+                                                        <button
+                                                            onClick={async () => {
+                                                                const element = document.getElementById('printable-report');
+                                                                if (element) {
+                                                                    await document.fonts.ready;
+                                                                    element.scrollTop = 0;
+                                                                    const opt = {
+                                                                        margin: [5, 5, 5, 5] as [number, number, number, number],
+                                                                        filename: `${selectedItem.generatedName || selectedItem.productName}_产品规格报告.pdf`,
+                                                                        image: { type: 'png' as const, quality: 1 },
+                                                                        html2canvas: { scale: 3, useCORS: true, logging: false, letterRendering: true, foreignObjectRendering: false },
+                                                                        jsPDF: { unit: 'mm' as const, format: 'a4' as const, orientation: 'portrait' as const },
+                                                                        pagebreak: { mode: 'css' as const, avoid: '.avoid-break' }
+                                                                    };
+                                                                    await html2pdf().set(opt).from(element).save();
+                                                                }
+                                                            }}
+                                                            className="w-full px-4 py-3 text-left text-sm font-medium text-gray-700 hover:bg-blue-50 hover:text-blue-600 flex items-center gap-3 transition-colors"
+                                                        >
+                                                            <FileText className="w-4 h-4" /> 导出为 PDF
+                                                        </button>
+                                                        <button
+                                                            onClick={async () => {
+                                                                const element = document.getElementById('printable-report');
+                                                                if (element) {
+                                                                    await document.fonts.ready;
+                                                                    const originalHeight = element.style.height;
+                                                                    const originalMaxHeight = element.style.maxHeight;
+                                                                    const originalOverflow = element.style.overflow;
+                                                                    element.style.height = 'auto';
+                                                                    element.style.maxHeight = 'none';
+                                                                    element.style.overflow = 'visible';
+                                                                    const html2canvas = (await import('html2canvas')).default;
+                                                                    const canvas = await html2canvas(element, {
+                                                                        scale: 2, useCORS: true, logging: false, backgroundColor: '#ffffff',
+                                                                        windowHeight: element.scrollHeight, height: element.scrollHeight
+                                                                    });
+                                                                    element.style.height = originalHeight;
+                                                                    element.style.maxHeight = originalMaxHeight;
+                                                                    element.style.overflow = originalOverflow;
+                                                                    canvas.toBlob((blob) => {
+                                                                        if (blob) {
+                                                                            const url = URL.createObjectURL(blob);
+                                                                            const link = document.createElement('a');
+                                                                            link.href = url;
+                                                                            link.download = `${selectedItem.generatedName || selectedItem.productName}_产品规格报告.png`;
+                                                                            document.body.appendChild(link);
+                                                                            link.click();
+                                                                            document.body.removeChild(link);
+                                                                            URL.revokeObjectURL(url);
+                                                                        }
+                                                                    }, 'image/png', 1);
+                                                                }
+                                                            }}
+                                                            className="w-full px-4 py-3 text-left text-sm font-medium text-gray-700 hover:bg-green-50 hover:text-green-600 flex items-center gap-3 transition-colors"
+                                                        >
+                                                            <ImageIcon className="w-4 h-4" /> 导出为图片
+                                                        </button>
+                                                    </div>
+                                                </div>
                                                 <button onClick={() => setShowReportModal(false)} className="p-2 text-gray-400 hover:bg-gray-100 rounded-xl transition-colors">
                                                     <X className="w-6 h-6" />
                                                 </button>
                                             </div>
                                         </div>
 
-                                        <div id="printable-report" className="flex-1 overflow-y-auto p-12 bg-white print:p-0">
+                                        {/* Report Settings Modal */}
+                                        {showReportSettings && (
+                                            <div className="absolute inset-0 z-[60] flex items-center justify-center bg-black/20 backdrop-blur-sm">
+                                                <div className="bg-white rounded-2xl shadow-2xl p-6 w-96 border border-gray-100 animate-in fade-in zoom-in duration-200">
+                                                    <div className="flex items-center justify-between mb-6">
+                                                        <h3 className="text-lg font-bold text-gray-900">报告设置 / Settings</h3>
+                                                        <button onClick={() => setShowReportSettings(false)} className="p-1 hover:bg-gray-100 rounded-lg text-gray-400 hover:text-gray-600">
+                                                            <X className="w-5 h-5" />
+                                                        </button>
+                                                    </div>
+                                                    <div className="space-y-4">
+                                                        <div>
+                                                            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Prepared By</label>
+                                                            <input
+                                                                type="text"
+                                                                value={reportPreparedBy}
+                                                                onChange={(e) => setReportPreparedBy(e.target.value)}
+                                                                className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold text-gray-900 focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 focus:outline-none"
+                                                            />
+                                                        </div>
+                                                        <div>
+                                                            <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Authenticated By</label>
+                                                            <input
+                                                                type="text"
+                                                                value={reportAuthenticatedBy}
+                                                                onChange={(e) => setReportAuthenticatedBy(e.target.value)}
+                                                                className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold text-gray-900 focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 focus:outline-none"
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                    <div className="mt-6 pt-6 border-t border-gray-100 flex justify-end">
+                                                        <button
+                                                            onClick={() => setShowReportSettings(false)}
+                                                            className="px-6 py-2 bg-gray-900 text-white rounded-xl text-sm font-bold hover:bg-black transition-colors"
+                                                        >
+                                                            Done
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        <div id="printable-report" className="flex-1 overflow-y-auto p-6 bg-white print:p-0">
                                             <style>{`
                                                 @media print {
+                                                    @page {
+                                                        margin: 15mm;
+                                                    }
                                                     body * { visibility: hidden; }
                                                     #printable-report, #printable-report * { visibility: visible; }
-                                                    #printable-report { position: absolute; left: 0; top: 0; width: 100%; padding: 20mm; }
+                                                    #printable-report { position: absolute; left: 0; top: 0; width: 100%; padding: 0; }
+                                                }
+                                                .avoid-break {
+                                                    page-break-inside: avoid !important;
+                                                    break-inside: avoid !important;
+                                                }
+                                                .break-before {
+                                                    page-break-before: always !important;
+                                                    break-before: page !important;
                                                 }
                                             `}</style>
 
                                             <div className="max-w-3xl mx-auto space-y-12">
                                                 {/* Header with Background Branding */}
-                                                <div className="relative border-b-8 border-orange-500 pb-10 flex justify-between items-end">
+                                                <div className="relative border-b-8 border-orange-500 pb-4 flex justify-between items-end">
                                                     <div className="absolute -top-10 -left-10 text-[120px] font-black text-gray-50 opacity-[0.03] select-none pointer-events-none uppercase tracking-tighter -rotate-12">
                                                         OFFICIAL
                                                     </div>
                                                     <div className="relative">
-                                                        <div className="flex items-center gap-3 mb-4">
-                                                            <div className="w-12 h-12 bg-orange-600 rounded-2xl flex items-center justify-center text-white shadow-xl shadow-orange-200">
-                                                                <Printer className="w-6 h-6" />
-                                                            </div>
-                                                            <div>
-                                                                <div className="text-[10px] font-black text-orange-500 uppercase tracking-[0.3em]">Technical Specification</div>
-                                                                <div className="text-[10px] font-bold text-gray-400 uppercase tracking-[0.1em]">Product Portfolio v2.0</div>
-                                                            </div>
-                                                        </div>
-                                                        <h1 className="text-5xl font-black text-gray-900 tracking-tighter leading-none">{selectedItem.productName}</h1>
-                                                        <p className="text-lg text-gray-400 mt-3 font-mono border-l-4 border-gray-200 pl-4">{selectedItem.generatedName}</p>
-                                                    </div>
-                                                    <div className="text-right flex flex-col items-end gap-1">
-                                                        <div className="text-4xl font-black text-orange-600 tracking-tighter mb-2">{selectedItem.brand}</div>
-                                                        <div className="flex items-center gap-2 px-3 py-1 bg-gray-50 rounded-lg border border-gray-100 mb-2">
-                                                            <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
-                                                            <span className="text-[9px] font-bold text-gray-500 uppercase">Status: Approved</span>
-                                                        </div>
-                                                        <div className="text-[10px] text-gray-400 font-bold uppercase tracking-widest flex items-center gap-2">
-                                                            REF: <span className="text-gray-900">{selectedItem.id.substring(0, 8).toUpperCase()}</span>
-                                                        </div>
-                                                        <div className="text-[10px] text-gray-300 font-medium uppercase tracking-widest">Date: {new Date().toLocaleDateString('zh-CN')}</div>
+
+                                                        <h1 className="text-3xl font-black text-gray-900 tracking-tighter leading-none">{selectedItem.productName}</h1>
                                                     </div>
                                                 </div>
 
                                                 {/* Main Info Grid */}
                                                 <div className="grid grid-cols-5 gap-12 items-start">
                                                     <div className="col-span-3 space-y-10">
-                                                        <div className="bg-slate-50/50 p-8 rounded-3xl border border-slate-100">
-                                                            <h4 className="text-[11px] font-black text-orange-500 uppercase tracking-[0.25em] mb-8 flex items-center gap-2">
-                                                                <span className="w-4 h-[2px] bg-orange-500"></span>
-                                                                Core Specifications / 核心规格
+                                                        <div>
+                                                            <h4 className="text-[12px] font-black text-orange-500 uppercase tracking-[0.25em] mb-6 flex items-center gap-4">
+                                                                <span>Core Specifications / 核心规格</span>
+                                                                <span className="flex-1 h-[2px] bg-slate-200"></span>
                                                             </h4>
                                                             <dl className="grid grid-cols-1 gap-6">
                                                                 <div className="flex items-center justify-between group">
@@ -1318,8 +1605,8 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                                     <dd className="font-mono font-black text-gray-900 border-b border-gray-200 pb-1 min-w-[120px] text-right">{selectedItem.partNumber || 'N/A'}</dd>
                                                                 </div>
                                                                 <div className="flex items-center justify-between group">
-                                                                    <dt className="text-gray-400 text-[10px] font-black uppercase tracking-widest group-hover:text-orange-500 transition-colors">Panel Category</dt>
-                                                                    <dd className="font-black text-gray-900 border-b border-gray-200 pb-1 min-w-[120px] text-right">{selectedItem.panelType}</dd>
+                                                                    <dt className="text-gray-400 text-[10px] font-black uppercase tracking-widest group-hover:text-orange-500 transition-colors">Product Model / 产品型号</dt>
+                                                                    <dd className="font-black text-gray-900 border-b border-gray-200 pb-1 min-w-[120px] text-right">{selectedItem.generatedName || 'N/A'}</dd>
                                                                 </div>
                                                                 <div className="flex items-center justify-between group">
                                                                     <dt className="text-gray-400 text-[10px] font-black uppercase tracking-widest group-hover:text-orange-500 transition-colors">Origin/Brand</dt>
@@ -1327,10 +1614,10 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                                 </div>
                                                             </dl>
                                                         </div>
-                                                        <div className="px-8">
-                                                            <h4 className="text-[11px] font-black text-orange-500 uppercase tracking-[0.25em] mb-6 flex items-center gap-2">
-                                                                <span className="w-4 h-[2px] bg-orange-500"></span>
-                                                                Abstract / 产品概述
+                                                        <div>
+                                                            <h4 className="text-[12px] font-black text-orange-500 uppercase tracking-[0.25em] mb-6 flex items-center gap-4">
+                                                                <span>Abstract / 产品概述</span>
+                                                                <span className="flex-1 h-[2px] bg-slate-200"></span>
                                                             </h4>
                                                             <p className="text-sm text-gray-600 leading-[1.8] font-medium">
                                                                 {selectedItem.description || 'This document presents the detailed technical specifications and assembly configurations for the specified automotive hardware module. All parameters listed are measured under standard laboratory conditions.'}
@@ -1339,69 +1626,68 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                     </div>
 
                                                     <div className="col-span-2 space-y-8">
-                                                        {mainImageUrl ? (
-                                                            <div className="aspect-[4/3] border border-gray-100 rounded-[32px] p-8 bg-white flex items-center justify-center shadow-2xl shadow-slate-200 relative overflow-hidden group">
-                                                                <div className="absolute top-0 right-0 p-4 opacity-5 pointer-events-none">
-                                                                    <div className="text-[60px] font-black -rotate-12">IMG</div>
-                                                                </div>
-                                                                <img src={mainImageUrl} alt="Product" className="max-w-full max-h-full object-contain filter drop-shadow-2xl transform transition-transform group-hover:scale-105" />
-                                                            </div>
-                                                        ) : (
-                                                            <div className="aspect-[4/3] bg-gray-50 rounded-[32px] border-2 border-dashed border-gray-200 flex items-center justify-center text-gray-300">
-                                                                <span className="text-[10px] font-black uppercase tracking-widest">Image Unavailable</span>
+                                                        {mainImageUrl && (
+                                                            <div className="aspect-[4/3] flex items-center justify-center relative overflow-hidden group bg-white">
+                                                                <img src={mainImageUrl} alt="Product" className="max-w-full max-h-full object-contain transform transition-transform group-hover:scale-105" />
                                                             </div>
                                                         )}
 
-                                                        <div className="flex justify-center gap-2">
-                                                            {/* Mock QR Code for Digital Traceability */}
-                                                            <div className="p-2 border border-gray-200 rounded-xl bg-white shadow-sm">
-                                                                <div className="w-20 h-20 grid grid-cols-4 gap-[2px]">
-                                                                    {Array.from({ length: 16 }).map((_, i) => (
-                                                                        <div key={i} className={`${(i * 7 + 3) % 4 === 0 ? 'bg-gray-900' : 'bg-gray-50'} rounded-[1px]`}></div>
-                                                                    ))}
-                                                                </div>
-                                                                <div className="text-[8px] font-black text-gray-400 mt-2 text-center tracking-tighter uppercase whitespace-nowrap">Digital Asset ID</div>
-                                                            </div>
-                                                        </div>
+
                                                     </div>
                                                 </div>
 
                                                 {selectedItem.customComponents && selectedItem.customComponents.length > 0 && (
-                                                    <div className="space-y-16 pt-8">
+                                                    <div className="space-y-6 pt-8">
                                                         <div className="flex items-center gap-4">
                                                             <h4 className="text-[12px] font-black text-orange-500 uppercase tracking-[0.3em] whitespace-nowrap">Technical breakdown / 技术细节分解</h4>
-                                                            <div className="flex-1 h-[2px] bg-slate-100"></div>
+                                                            <div className="flex-1 h-[2px] bg-slate-200"></div>
                                                         </div>
 
                                                         {selectedItem.customComponents.map((comp) => (
-                                                            <div key={comp.id} className="relative pb-16 last:pb-0">
-                                                                <div className="flex items-start gap-10">
-                                                                    <div className="flex-1 space-y-8">
-                                                                        <div className="flex items-center gap-5">
-                                                                            <div className="w-14 h-14 rounded-2xl bg-gray-900 text-white flex items-center justify-center shadow-2xl rotate-3">
-                                                                                <Cpu className="w-8 h-8" />
+                                                            <div key={comp.id} className="relative pb-4 last:pb-0 avoid-break">
+                                                                <div className="flex items-start gap-4">
+                                                                    <div className="flex-1 space-y-4">
+                                                                        <div className="flex items-center gap-4">
+                                                                            <div className="w-10 h-10 flex items-center justify-center">
+                                                                                {(() => {
+                                                                                    // 1. User selected icon for this component
+                                                                                    if (comp.icon && iconMap[comp.icon as keyof typeof iconMap]) {
+                                                                                        const IconComp = iconMap[comp.icon as keyof typeof iconMap];
+                                                                                        return <IconComp className="w-8 h-8 text-gray-900" />;
+                                                                                    }
+                                                                                    // 2. Fallback to tab default
+                                                                                    const TabIcon = dynamicTabs.find(t => t.label === comp.tabName)?.icon;
+                                                                                    if (TabIcon) return <TabIcon className="w-8 h-8 text-gray-900" />;
+
+                                                                                    // 3. Fallback generic
+                                                                                    return <Cpu className="w-8 h-8 text-gray-900" />;
+                                                                                })()}
                                                                             </div>
                                                                             <div>
-                                                                                <h5 className="text-2xl font-black text-gray-900 tracking-tight">{comp.name}</h5>
-                                                                                <div className="flex items-center gap-2 mt-1">
-                                                                                    <span className="text-[10px] text-orange-600 font-black uppercase tracking-widest">{comp.tabName}</span>
-                                                                                    <span className="w-1 h-1 bg-gray-300 rounded-full"></span>
-                                                                                    <span className="text-[10px] text-gray-400 font-bold uppercase tracking-widest leading-none">Modules/Spec Group</span>
+                                                                                <h5 className="text-lg font-black text-gray-900 tracking-tight">{comp.name}</h5>
+                                                                                <div className="flex items-center gap-2 mt-0.5">
+                                                                                    <span className="text-[9px] text-orange-600 font-black uppercase tracking-widest">{comp.tabName}</span>
+                                                                                    <span className="w-0.5 h-0.5 bg-gray-300 rounded-full"></span>
+                                                                                    <span className="text-[9px] text-gray-400 font-bold uppercase tracking-widest leading-none">Modules/Spec Group</span>
                                                                                 </div>
                                                                             </div>
                                                                         </div>
 
-                                                                        <div className={`grid gap-x-10 gap-y-8 relative z-10 ${comp.layout === '3-col' ? 'grid-cols-3' :
+                                                                        <div className={`grid gap-x-8 gap-y-2 relative z-10 pl-[3.5rem] ${comp.layout === '3-col' ? 'grid-cols-3' :
                                                                             comp.layout === '2-col' ? 'grid-cols-2' :
                                                                                 'grid-cols-1'
                                                                             }`}>
                                                                             {comp.fields.map(f => (
-                                                                                <div key={f.id} className="group/fielditem">
-                                                                                    <div className="text-[9px] text-gray-400 uppercase font-black tracking-widest mb-2 group-hover/fielditem:text-orange-500 transition-colors">
+                                                                                <div key={f.id} className="group/fielditem flex items-baseline gap-4 border-b border-gray-100 pb-1.5">
+                                                                                    <div className="w-28 text-xs text-gray-600 font-medium text-left shrink-0 leading-[1.8]">
                                                                                         {f.key || 'Parameter'}
                                                                                     </div>
-                                                                                    <div className="text-gray-900 font-black text-lg border-l-4 border-slate-100 pl-4 py-1">
-                                                                                        {(f.values || []).join(', ') || '-'}
+                                                                                    <div className="flex-1 flex items-center text-xs text-gray-600 leading-[1.8] font-medium pl-8">
+                                                                                        {(f.values && f.values.length > 0) ? f.values.map((val, i) => (
+                                                                                            <div key={i} className="flex-1">
+                                                                                                {val}
+                                                                                            </div>
+                                                                                        )) : '-'}
                                                                                     </div>
                                                                                 </div>
                                                                             ))}
@@ -1454,9 +1740,9 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                 )}
 
                                                 {/* Signature & Approval Section */}
-                                                <div className="grid grid-cols-2 gap-20 pt-20">
-                                                    <div className="space-y-12">
-                                                        <div className="border-b-2 border-slate-900 w-full h-24 relative">
+                                                <div className="grid grid-cols-2 gap-6 pt-4">
+                                                    <div className="space-y-2">
+                                                        <div className="border-b-2 border-slate-900 w-full h-14 relative">
                                                             <div className="absolute -top-4 left-0 text-[40px] font-['Dancing_Script'] text-slate-400 opacity-20 pointer-events-none italic">
                                                                 Internal System Sign-off
                                                             </div>
@@ -1467,7 +1753,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                         <div className="flex justify-between items-end">
                                                             <div>
                                                                 <div className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-1">Prepared By</div>
-                                                                <div className="text-sm font-black text-gray-900 uppercase">Product Design Dept.</div>
+                                                                <div className="text-sm font-black text-gray-900 uppercase">{reportPreparedBy}</div>
                                                             </div>
                                                             <div className="text-right">
                                                                 <div className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-1">Date</div>
@@ -1476,16 +1762,16 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                         </div>
                                                     </div>
 
-                                                    <div className="space-y-12">
-                                                        <div className="border-b-2 border-orange-500 w-full h-24 flex items-center justify-center relative bg-orange-50/20 rounded-t-xl group/stamp">
-                                                            <div className="w-16 h-16 border-2 border-orange-200 rounded-full flex items-center justify-center opacity-40 group-hover/stamp:opacity-100 transition-opacity transform rotate-12">
+                                                    <div className="space-y-2">
+                                                        <div className="border-b-2 border-orange-500 w-full h-14 flex items-center justify-center relative bg-orange-50/20 rounded-t-xl group/stamp">
+                                                            <div className="w-12 h-12 border-2 border-orange-200 rounded-full flex items-center justify-center opacity-40 group-hover/stamp:opacity-100 transition-opacity transform rotate-12">
                                                                 <span className="text-[8px] font-black text-orange-400 text-center leading-tight uppercase tracking-tighter">Approved<br />Quality<br />Control</span>
                                                             </div>
                                                         </div>
                                                         <div className="flex justify-between items-end">
                                                             <div>
                                                                 <div className="text-[10px] font-black text-orange-500 uppercase tracking-[0.2em] mb-1">Authenticated By</div>
-                                                                <div className="text-sm font-black text-orange-900 uppercase">Production Lead</div>
+                                                                <div className="text-sm font-black text-orange-900 uppercase">{reportAuthenticatedBy}</div>
                                                             </div>
                                                             <div className="text-right">
                                                                 <div className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-1">Stamp/Seal</div>
@@ -1496,19 +1782,16 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                 </div>
 
                                                 {/* Footer with Traceability */}
-                                                <div className="pt-16 border-t-[4px] border-slate-900 flex justify-between items-center text-[10px] text-gray-400 font-black uppercase tracking-[0.3em]">
+                                                <div className="pt-2 border-t-[4px] border-slate-900 flex justify-between items-center text-[10px] text-gray-400 font-black uppercase tracking-[0.3em]">
                                                     <div className="flex items-center gap-6">
                                                         <div className="px-3 py-1 bg-slate-900 text-white rounded font-black">CONFIDENTIAL</div>
-                                                        <span className="w-1 h-1 bg-gray-300 rounded-full" />
-                                                        <div className="flex items-center gap-1.5 grayscale opacity-50">
-                                                            <img src="https://api.iconify.design/logos:visual-studio-code.svg" className="w-4 h-4" alt="Studio" />
-                                                            <span>System Doc Ref: {selectedItem.id.substring(0, 12)}</span>
+                                                        <div className="flex items-center gap-2 px-3 py-1 bg-gray-50 rounded-lg border border-gray-100">
+                                                            <div className="w-2 h-2 rounded-full bg-green-500"></div>
+                                                            <span className="text-[9px] font-bold text-gray-500 uppercase">Status: Approved</span>
                                                         </div>
                                                     </div>
                                                     <div className="flex items-center gap-6">
-                                                        <span>Page 01 of 01</span>
-                                                        <span className="w-1 h-1 bg-gray-300 rounded-full" />
-                                                        <span className="text-slate-900">Printed: {new Date().toLocaleTimeString('zh-CN')}</span>
+                                                        <span>Date: {new Date().toLocaleDateString('zh-CN')}</span>
                                                     </div>
                                                 </div>
                                             </div>
