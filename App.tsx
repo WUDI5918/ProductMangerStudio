@@ -109,6 +109,20 @@ const AppContent: React.FC = () => {
           }
         }
 
+        // --- Dataset Migration / Initialization ---
+        const isMigrationDone = await dbService.getPref('migration_datasets_done', false);
+        let dbDatasets = await dbService.getDatasets();
+        if (!isMigrationDone && dbDatasets.length === 0 && dbLib.length > 0) {
+          // Initialize datasets from existing library
+          for (const item of dbLib) {
+            await dbService.addDataset({
+              ...item,
+              createdAt: new Date().toISOString()
+            });
+          }
+          await dbService.setPref('migration_datasets_done', true);
+        }
+
         if (dbTemps.length > 0) {
           setTemplates(dbTemps);
         } else {
@@ -172,6 +186,13 @@ const AppContent: React.FC = () => {
     };
 
     await dbService.addLibraryItem(newItem);
+
+    // Also add to data center (independent storage)
+    await dbService.addDataset({
+      ...newItem,
+      createdAt: new Date().toISOString()
+    });
+
     setLibrary(prev => [...prev, newItem].sort((a, b) => panelOrder.indexOf(a.panelType) - panelOrder.indexOf(b.panelType)));
     addToast(`${newItem.generatedName} 已成功添加到库中!`, 'success');
   }, [library, templates, addToast]);
@@ -202,6 +223,15 @@ const AppContent: React.FC = () => {
     }));
 
     await dbService.addMultipleLibraryItems(itemsWithIds);
+
+    // Also add to data center (independent storage)
+    for (const item of itemsWithIds) {
+      await dbService.addDataset({
+        ...item,
+        createdAt: new Date().toISOString()
+      });
+    }
+
     setLibrary(prev => [...prev, ...itemsWithIds].sort((a, b) => panelOrder.indexOf(a.panelType) - panelOrder.indexOf(b.panelType)));
     addToast(`${itemsWithIds.length} 个新型号已成功添加到库中!`, 'success');
   }, [library, templates, addToast]);
@@ -214,6 +244,17 @@ const AppContent: React.FC = () => {
 
   const updateLibraryItem = useCallback(async (updatedItem: LibraryItem, silent: boolean = false) => {
     await dbService.updateLibraryItem(updatedItem);
+
+    // Also sync with Data Center datasets if present
+    const datasets = await dbService.getDatasets();
+    const existingDs = datasets.find(d => d.id === updatedItem.id);
+    if (existingDs) {
+      await dbService.addDataset({
+        ...updatedItem,
+        createdAt: existingDs.createdAt
+      });
+    }
+
     setLibrary(prev => prev.map(item => item.id === updatedItem.id ? updatedItem : item));
     if (!silent) {
       addToast('产品信息已更新!', 'success');

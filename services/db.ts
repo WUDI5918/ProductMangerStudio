@@ -19,10 +19,14 @@ interface ProductDB extends DBSchema {
         key: string;
         value: any;
     };
+    datasets: {
+        key: string;
+        value: LibraryItem & { createdAt: string };
+    };
 }
 
 const DB_NAME = 'ProductManagerDB';
-const DB_VERSION = 5;
+const DB_VERSION = 6;
 
 let dbPromise: Promise<IDBPDatabase<ProductDB>>;
 
@@ -47,6 +51,11 @@ export const initDB = () => {
                 if (oldVersion < 5) {
                     if (!db.objectStoreNames.contains('prefs')) {
                         db.createObjectStore('prefs'); // No keyPath, we provide keys manually
+                    }
+                }
+                if (oldVersion < 6) {
+                    if (!db.objectStoreNames.contains('datasets')) {
+                        db.createObjectStore('datasets', { keyPath: 'id' });
                     }
                 }
             },
@@ -172,5 +181,32 @@ export const dbService = {
     async setPref(key: string, value: any): Promise<void> {
         const db = await initDB();
         await db.put('prefs', value, key);
+    },
+
+    // --- Datasets (Data Center) ---
+    async getDatasets(): Promise<(LibraryItem & { createdAt: string })[]> {
+        const db = await initDB();
+        return await db.getAll('datasets');
+    },
+
+    async addDataset(dataset: LibraryItem & { createdAt: string }): Promise<void> {
+        const db = await initDB();
+        await db.put('datasets', dataset);
+    },
+
+    async deleteDataset(id: string): Promise<void> {
+        const db = await initDB();
+        const tx = db.transaction(['datasets', 'files'], 'readwrite');
+        await tx.objectStore('datasets').delete(id);
+
+        // When deleting from Data Center, also clear associated files
+        const fileStore = tx.objectStore('files');
+        const index = fileStore.index('by-library-item');
+        let cursor = await index.openCursor(id);
+        while (cursor) {
+            await cursor.delete();
+            cursor = await cursor.continue();
+        }
+        await tx.done;
     }
 };

@@ -10,6 +10,7 @@ import { v4 as uuidv4 } from 'uuid';
 import Cropper from 'react-easy-crop';
 import getCroppedImg from '../utils/cropImage';
 import html2pdf from 'html2pdf.js';
+import { dbService } from '../services/db';
 
 interface DataCenterPanelProps {
     items: LibraryItem[];
@@ -67,7 +68,61 @@ const iconMap = ICON_OPTIONS.reduce((acc, curr) => {
 
 const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
     const { getFiles, addFile, removeFile } = useData();
-    const { updateLibraryItem, templates, addTemplate, deleteTemplate, updateTemplate } = useLibrary();
+    const { updateLibraryItem: syncLibraryItem, templates, addTemplate, deleteTemplate, updateTemplate } = useLibrary();
+
+    // Independent Dataset Management
+    const [datasets, setDatasets] = useState<(LibraryItem & { createdAt: string })[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+
+    const fetchDatasets = async () => {
+        // Only set loading true if it's the very first load or explicit reload logic
+        // But for background refreshes we might want to keep it subtle.
+        // For now, let's wrap it.
+        try {
+            const dbDatasets = await dbService.getDatasets();
+            setDatasets(dbDatasets.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        fetchDatasets();
+    }, [items]); // Re-fetch when items (library) changes to catch new additions
+
+    // Wrap library update to trigger local re-fetch and state update
+    const updateLibraryItem = async (item: LibraryItem, silent?: boolean) => {
+        // Optimistic update for immediate UI feedback
+        setDatasets(prev => {
+            const index = prev.findIndex(d => d.id === item.id);
+            if (index >= 0) {
+                const newDatasets = [...prev];
+                newDatasets[index] = { ...newDatasets[index], ...item };
+                return newDatasets;
+            }
+            return prev;
+        });
+
+        await syncLibraryItem(item, silent);
+        // We still fetch to ensure DB consistency / sync from other tabs
+        fetchDatasets();
+    };
+
+    const handleDeleteDataset = async (id: string, e: React.MouseEvent) => {
+        // Prevent event from bubbling to the parent button (selection)
+        e.preventDefault();
+        e.stopPropagation();
+
+        if (window.confirm('确定要删除该型号的所有数据（如图纸、BOM等）吗？此操作无法撤销。')) {
+            await dbService.deleteDataset(id);
+            if (selectedItemId === id) {
+                setSelectedItemId(null);
+            }
+            // Immediate local remove
+            setDatasets(prev => prev.filter(d => d.id !== id));
+        }
+    };
+
     const [selectedItemId, setSelectedItemId] = useState<string | null>(() => {
         return localStorage.getItem('dc_selectedItemId') || (items.length > 0 ? items[0].id : null);
     });
@@ -251,30 +306,31 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
     };
 
     // Fetch files when item selected
+    // Memoize selectedItem first to be used in effects
+    const selectedItem = useMemo(() => {
+        // First look in local datasets (Data Center independent store)
+        const ds = datasets.find(d => d.id === selectedItemId);
+        if (ds) return ds;
+        // Fallback to items (Library context)
+        return items.find(i => i.id === selectedItemId);
+    }, [datasets, items, selectedItemId]);
+
+    // Fetch files when item selected
     React.useEffect(() => {
         if (selectedItemId) {
             getFiles(selectedItemId).then(allFiles => {
                 setFiles(allFiles);
 
-                const currentItem = items.find(i => i.id === selectedItemId);
-
                 // Resolution logic for Main Image:
-                // 1. Check for custom cropped data (Base64)
-                // 2. Check for linked file ID
-                // 3. Fallback to first 2D drawing
-                if (currentItem?.coverImageData) {
-                    setMainImageUrl(currentItem.coverImageData);
-                } else if (currentItem?.coverImageId) {
-                    const linkedFile = allFiles.find(f => f.id === currentItem.coverImageId);
-                    setMainImageUrl(linkedFile ? linkedFile.url : null);
-                } else {
-                    const images = allFiles.filter(f => f.category === '2d' && ['png', 'jpg', 'jpeg', 'svg'].includes(f.format));
-                    setMainImageUrl(images.length > 0 ? images[0].url : null);
-                }
+                // Prioritize 'selectedItem' which comes from datasets (Data Center) if available
+                // This ensures images persist even if deleted from Library
 
-                if (currentItem?.imageObjectFit) {
-                    setImageObjectFit(currentItem.imageObjectFit);
-                }
+                // Note: We use 'selectedItem' here, but since this effect depends on 'getFiles' async result,
+                // we might need to rely on the memoized 'selectedItem' which is available in render scope.
+                // However, inside this callback 'items' is used. Ideally we should wait for 'selectedItem' to be stable.
+
+                // Let's defer image resolution to a separate effect that watches 'selectedItem' and 'files'
+                // to avoid race conditions. This block purely fetches files.
 
                 // Reset BOM data so it can be re-parsed for the new product
                 setBomData(null);
@@ -285,7 +341,45 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
             setBomData(null);
             setActiveBomFileId(null);
         }
-    }, [selectedItemId, getFiles, items]);
+    }, [selectedItemId, getFiles]); // Removed 'items' dependency to avoid re-fetching files just because library changed
+
+    // Robust Image Resolution Effect
+    useEffect(() => {
+        if (!selectedItem) {
+            setMainImageUrl(null);
+            setImageObjectFit('contain');
+            return;
+        }
+
+        if (selectedItem.imageObjectFit) {
+            setImageObjectFit(selectedItem.imageObjectFit);
+        }
+
+        // 1. Priority: Custom Cropped Image Data (Base64 stored in Dataset)
+        // This persists even if files or library items are deleted
+        if (selectedItem.coverImageData) {
+            setMainImageUrl(selectedItem.coverImageData);
+            return;
+        }
+
+        // 2. Secondary: Linked File ID
+        if (selectedItem.coverImageId) {
+            // Try to find in currently loaded files
+            const file = files.find(f => f.id === selectedItem.coverImageId);
+            if (file) {
+                setMainImageUrl(file.url);
+                return;
+            }
+        }
+
+        // 3. Fallback: First available 2D image
+        const first2D = files.find(f => f.category === '2d' && ['png', 'jpg', 'jpeg', 'svg'].includes(f.format));
+        if (first2D) {
+            setMainImageUrl(first2D.url);
+        } else {
+            setMainImageUrl(null);
+        }
+    }, [selectedItem, files]);
 
     // Auto-parse BOM file when files load or activeBomFileId changes
     useEffect(() => {
@@ -309,7 +403,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
 
     console.log('DataCenterPanel rendering, states:', { activeTab, selectedItemId, activeBomFileId, hasBomData: !!bomData });
 
-    const selectedItem = useMemo(() => items.find(i => i.id === selectedItemId), [items, selectedItemId]);
+    // Sync edit form with selected item
 
     // Sync edit form with selected item
     useEffect(() => {
@@ -333,13 +427,13 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
         setIsEditing(false);
     };
 
-    const filteredItems = useMemo(() => {
-        if (!searchTerm) return items;
-        return items.filter(i =>
+    const filteredDatasets = useMemo(() => {
+        if (!searchTerm) return datasets;
+        return datasets.filter(i =>
             i.generatedName.toLowerCase().includes(searchTerm.toLowerCase()) ||
             i.productName.toLowerCase().includes(searchTerm.toLowerCase())
         );
-    }, [items, searchTerm]);
+    }, [datasets, searchTerm]);
 
     const currentFiles = useMemo(() => {
         return files.filter(f => f.category === activeTab);
@@ -396,8 +490,19 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
             // If it's a 2D image and we don't have a main image yet, set it and persist
             if (activeTab === '2d' && ['png', 'jpg', 'jpeg', 'svg'].includes(newFile.format) && !mainImageUrl) {
                 setMainImageUrl(result);
+                // Optimistic update for local datasets state
+                setDatasets(prev => {
+                    const index = prev.findIndex(d => d.id === selectedItemId);
+                    if (index >= 0) {
+                        const newDatasets = [...prev];
+                        newDatasets[index] = { ...newDatasets[index], coverImageId: newFile.id, coverImageData: undefined };
+                        return newDatasets;
+                    }
+                    return prev;
+                });
+
                 if (selectedItem) {
-                    updateLibraryItem({ ...selectedItem, coverImageId: fileId }, true);
+                    updateLibraryItem({ ...selectedItem, coverImageId: newFile.id, coverImageData: undefined }, true);
                 }
             }
         };
@@ -474,28 +579,38 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                     </div>
                 </div>
                 <div className="flex-grow overflow-y-auto custom-scrollbar">
-                    {filteredItems.map(item => (
-                        <button
+                    {filteredDatasets.map(item => (
+                        <div
                             key={item.id}
                             onClick={() => { setSelectedItemId(item.id); setPreviewFile(null); }}
-                            className={`w-full text-left p-4 pr-3 border-b border-gray-50 hover:bg-orange-50 transition-all group ${selectedItemId === item.id
+                            className={`w-full text-left p-4 pr-3 border-b border-gray-50 hover:bg-orange-50 transition-all group relative cursor-pointer ${selectedItemId === item.id
                                 ? 'bg-orange-50 border-l-4 border-l-orange-500'
                                 : 'border-l-4 border-l-transparent'
                                 }`}
                         >
-                            <div className="font-semibold text-gray-800 truncate group-hover:text-orange-600 transition-colors">{item.generatedName}</div>
+                            <div className="font-semibold text-gray-800 truncate group-hover:text-orange-600 transition-colors pr-6">{item.generatedName}</div>
                             <div className="text-xs text-gray-500 mt-1 flex justify-between items-end">
                                 <span className="truncate flex-grow mr-2">{item.productName}</span>
-                                {item.partNumber && <span className="bg-gray-200 px-1.5 rounded-sm font-mono scale-90">{item.partNumber}</span>}
+                                {item.partNumber && <span className="bg-gray-200 px-1.5 rounded-sm font-mono scale-90 shrink-0">{item.partNumber}</span>}
                             </div>
-                        </button>
+
+                            {/* Independent Delete for dataset in Sidebar */}
+                            <button
+                                onClick={(e) => handleDeleteDataset(item.id, e)}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-lg opacity-0 group-hover:opacity-100 transition-all hover:bg-red-50 text-gray-400 hover:text-red-500 z-10"
+                                title="从数据中心移除（不删除型号库型号）"
+                            >
+                                <Trash2 className="w-4 h-4" />
+                            </button>
+                        </div>
                     ))}
-                    {filteredItems.length === 0 && (
+
+                    {isLoading ? null : filteredDatasets.length === 0 ? (
                         <div className="p-12 text-center">
                             <DatabaseIcon className="h-12 w-12 text-gray-200 mx-auto" />
                             <div className="mt-4 text-gray-400 text-sm">无匹配项</div>
                         </div>
-                    )}
+                    ) : null}
                 </div>
             </div>
 
