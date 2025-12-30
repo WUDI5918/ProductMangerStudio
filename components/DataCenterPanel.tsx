@@ -150,6 +150,9 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                 rotation
             );
             setMainImageUrl(croppedImage);
+            if (selectedItem) {
+                updateLibraryItem({ ...selectedItem, coverImageData: croppedImage, coverImageId: undefined }, true);
+            }
             setIsCropping(false);
             setImageSrc(null); // Cleanup
         } catch (e) {
@@ -252,9 +255,26 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
         if (selectedItemId) {
             getFiles(selectedItemId).then(allFiles => {
                 setFiles(allFiles);
-                // Set initial main image from 2D files
-                const images = allFiles.filter(f => f.category === '2d' && ['png', 'jpg', 'jpeg', 'svg'].includes(f.format));
-                setMainImageUrl(images.length > 0 ? images[0].url : null);
+
+                const currentItem = items.find(i => i.id === selectedItemId);
+
+                // Resolution logic for Main Image:
+                // 1. Check for custom cropped data (Base64)
+                // 2. Check for linked file ID
+                // 3. Fallback to first 2D drawing
+                if (currentItem?.coverImageData) {
+                    setMainImageUrl(currentItem.coverImageData);
+                } else if (currentItem?.coverImageId) {
+                    const linkedFile = allFiles.find(f => f.id === currentItem.coverImageId);
+                    setMainImageUrl(linkedFile ? linkedFile.url : null);
+                } else {
+                    const images = allFiles.filter(f => f.category === '2d' && ['png', 'jpg', 'jpeg', 'svg'].includes(f.format));
+                    setMainImageUrl(images.length > 0 ? images[0].url : null);
+                }
+
+                if (currentItem?.imageObjectFit) {
+                    setImageObjectFit(currentItem.imageObjectFit);
+                }
 
                 // Reset BOM data so it can be re-parsed for the new product
                 setBomData(null);
@@ -265,7 +285,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
             setBomData(null);
             setActiveBomFileId(null);
         }
-    }, [selectedItemId, getFiles]);
+    }, [selectedItemId, getFiles, items]);
 
     // Auto-parse BOM file when files load or activeBomFileId changes
     useEffect(() => {
@@ -327,7 +347,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
 
     // Dynamic Tabs from Custom Components
     const dynamicTabs = useMemo(() => {
-        if (!selectedItem.customComponents) return FILE_TABS;
+        if (!selectedItem || !selectedItem.customComponents) return FILE_TABS;
 
         const componentTabs = Array.from(new Set(selectedItem.customComponents
             .map(c => c.tabName)
@@ -339,14 +359,14 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
             isComponent: true
         }));
 
-        return [...FILE_TABS, ...componentTabs];
-    }, [selectedItem.customComponents]);
+        return [...componentTabs, ...FILE_TABS];
+    }, [selectedItem]);
 
     const activeComponents = useMemo(() => {
-        if (!activeTab.startsWith('comp_')) return [];
+        if (!selectedItem || !activeTab.startsWith('comp_')) return [];
         const tabName = activeTab.replace('comp_', '');
         return selectedItem.customComponents?.filter(c => c.tabName === tabName) || [];
-    }, [selectedItem.customComponents, activeTab]);
+    }, [selectedItem, activeTab]);
 
     const previewImages = useMemo(() => {
         return files.filter(f => f.category === '2d' && ['png', 'jpg', 'jpeg', 'svg'].includes(f.format));
@@ -359,8 +379,9 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
         const reader = new FileReader();
         reader.onload = async (event) => {
             const result = event.target?.result as string;
+            const fileId = Date.now().toString();
             const newFile: ProductFile = {
-                id: Date.now().toString(),
+                id: fileId,
                 name: file.name,
                 category: activeTab as FileCategory,
                 url: result,
@@ -372,9 +393,12 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
             setFiles(prev => [...prev, newFile]);
             await addFile(selectedItemId, newFile);
 
-            // If it's a 2D image and we don't have a main image yet, set it
+            // If it's a 2D image and we don't have a main image yet, set it and persist
             if (activeTab === '2d' && ['png', 'jpg', 'jpeg', 'svg'].includes(newFile.format) && !mainImageUrl) {
                 setMainImageUrl(result);
+                if (selectedItem) {
+                    updateLibraryItem({ ...selectedItem, coverImageId: fileId }, true);
+                }
             }
         };
         reader.readAsDataURL(file);
@@ -389,10 +413,17 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
         setFiles(prev => prev.filter(f => f.id !== fileId));
         await removeFile(selectedItemId, fileId);
 
-        // If we removed the main image, pick another one
-        if (removedFile?.url === mainImageUrl) {
+        // If we removed the linked cover image, clear it or pick another one
+        if (selectedItem && (selectedItem.coverImageId === fileId || removedFile?.url === mainImageUrl)) {
             const remainingImages = files.filter(f => f.id !== fileId && f.category === '2d' && ['png', 'jpg', 'jpeg', 'svg'].includes(f.format));
-            setMainImageUrl(remainingImages.length > 0 ? remainingImages[0].url : null);
+            const nextImage = remainingImages.length > 0 ? remainingImages[0] : null;
+
+            setMainImageUrl(nextImage ? nextImage.url : null);
+            updateLibraryItem({
+                ...selectedItem,
+                coverImageId: nextImage ? nextImage.id : undefined,
+                coverImageData: undefined
+            }, true);
         }
 
         // Clear BOM data if removed
@@ -427,7 +458,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
     };
 
     return (
-        <div className="flex h-full bg-slate-50 rounded-xl shadow-xl border border-gray-200 overflow-hidden">
+        <div className="flex h-full bg-white overflow-hidden">
             {/* Sidebar List */}
             <div className="w-80 border-r border-gray-200 flex flex-col bg-white">
                 <div className="p-4 border-b border-gray-100 bg-white sticky top-0 z-20">
@@ -507,21 +538,33 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                         {isEditing && (
                                             <div className="absolute top-2 right-2 flex gap-1 bg-white/90 backdrop-blur rounded-lg shadow-sm border border-gray-100 p-1 opacity-0 group-hover/image:opacity-100 transition-opacity">
                                                 <button
-                                                    onClick={(e) => { e.stopPropagation(); setImageObjectFit('contain'); }}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        setImageObjectFit('contain');
+                                                        if (selectedItem) updateLibraryItem({ ...selectedItem, imageObjectFit: 'contain' }, true);
+                                                    }}
                                                     className={`p-1.5 rounded ${imageObjectFit === 'contain' ? 'bg-blue-100 text-blue-600' : 'text-gray-400 hover:text-gray-600'}`}
                                                     title="完整显示 (Contain)"
                                                 >
                                                     <Box className="w-3.5 h-3.5" />
                                                 </button>
                                                 <button
-                                                    onClick={(e) => { e.stopPropagation(); setImageObjectFit('cover'); }}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        setImageObjectFit('cover');
+                                                        if (selectedItem) updateLibraryItem({ ...selectedItem, imageObjectFit: 'cover' }, true);
+                                                    }}
                                                     className={`p-1.5 rounded ${imageObjectFit === 'cover' ? 'bg-blue-100 text-blue-600' : 'text-gray-400 hover:text-gray-600'}`}
                                                     title="填充裁剪 (Cover)"
                                                 >
                                                     <Image className="w-3.5 h-3.5" />
                                                 </button>
                                                 <button
-                                                    onClick={(e) => { e.stopPropagation(); setImageObjectFit('fill'); }}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        setImageObjectFit('fill');
+                                                        if (selectedItem) updateLibraryItem({ ...selectedItem, imageObjectFit: 'fill' }, true);
+                                                    }}
                                                     className={`p-1.5 rounded ${imageObjectFit === 'fill' ? 'bg-blue-100 text-blue-600' : 'text-gray-400 hover:text-gray-600'}`}
                                                     title="拉伸填充 (Fill)"
                                                 >
@@ -537,7 +580,12 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                             {previewImages.map((img) => (
                                                 <button
                                                     key={img.id}
-                                                    onClick={() => setMainImageUrl(img.url)}
+                                                    onClick={() => {
+                                                        setMainImageUrl(img.url);
+                                                        if (selectedItem) {
+                                                            updateLibraryItem({ ...selectedItem, coverImageId: img.id, coverImageData: undefined }, true);
+                                                        }
+                                                    }}
                                                     className={`w-16 h-16 rounded-lg border-2 flex-shrink-0 transition-all ${mainImageUrl === img.url ? 'border-orange-500 shadow-md ring-2 ring-orange-100' : 'border-gray-100 grayscale hover:grayscale-0'}`}
                                                 >
                                                     <img src={img.url} className="w-full h-full object-contain p-1" alt="Thumbnail" />
@@ -552,15 +600,23 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                 <div className="flex-grow relative pt-2">
                                     <div className="flex justify-between items-start mb-4">
                                         <div>
-                                            <h1 className="text-4xl font-extrabold text-gray-900 tracking-tight leading-tight">
-                                                {selectedItem.generatedName}
-                                                <span className="text-gray-400 font-medium ml-3 select-none">—</span>
-                                                <span className="text-2xl text-gray-500 font-semibold ml-3">{selectedItem.productName}</span>
-                                            </h1>
-
-                                            {/* Brand Tag */}
-                                            <div className="mt-2 text-sm">
-                                                <span className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded font-bold uppercase tracking-wider text-[10px]">{selectedItem.brand}</span>
+                                            <div className="flex flex-col gap-1">
+                                                <h1 className="text-4xl font-black text-gray-900 tracking-tight leading-tight">
+                                                    {selectedItem.generatedName}
+                                                </h1>
+                                                <div className="flex items-center gap-3">
+                                                    <span className="text-xl text-gray-500 font-bold">
+                                                        {selectedItem.productName}
+                                                    </span>
+                                                    <span className="px-2 py-0.5 bg-gray-900 text-white rounded text-[10px] font-bold uppercase tracking-wider shadow-sm transform translate-y-px">
+                                                        {selectedItem.brand}
+                                                    </span>
+                                                    {selectedItem.partNumber && (
+                                                        <span className="font-mono text-xs text-gray-400 bg-gray-50 px-2 py-0.5 rounded border border-gray-100">
+                                                            PN: {selectedItem.partNumber}
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </div>
                                         </div>
 
@@ -629,12 +685,25 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                             </div>
                                         </div>
                                     ) : (
-                                        <div className="mt-2">
-                                            <div className="text-5xl font-light text-slate-300 tracking-tighter mb-6 font-mono">
-                                                {selectedItem.partNumber || <span className="opacity-40 italic text-2xl">未设置订货号</span>}
-                                            </div>
-                                            <div className="text-slate-600 text-lg leading-relaxed max-w-2xl whitespace-pre-wrap">
-                                                {selectedItem.description || <span className="text-slate-400 italic font-normal text-base">该型号暂无详细描述信息...</span>}
+                                        <div className="mt-8 space-y-6">
+                                            {!selectedItem.partNumber && (
+                                                <div className="flex items-center gap-3 opacity-60">
+                                                    <span className="text-xs font-bold text-gray-300 uppercase tracking-wider">订货号</span>
+                                                    <span className="h-px w-12 bg-gray-200"></span>
+                                                    <span className="text-sm text-gray-400 italic font-medium">未设置</span>
+                                                </div>
+                                            )}
+
+                                            <div className="max-w-2xl">
+                                                <h4 className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-3">产品描述</h4>
+                                                <div className="text-gray-600 text-sm leading-7 text-justify">
+                                                    {selectedItem.description || (
+                                                        <span className="text-gray-300 italic flex items-center gap-2 p-4 rounded-lg border border-dashed border-gray-200 bg-gray-50/50">
+                                                            <div className="w-1.5 h-1.5 rounded-full bg-gray-300"></div>
+                                                            该型号暂无详细描述信息...
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </div>
                                         </div>
                                     )}
@@ -758,16 +827,28 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                 onClick={() => parseBomFile(file)}
                                             >
                                                 <Table2 className={`h-5 w-5 ${activeBomFileId === file.id ? 'text-teal-600' : 'text-gray-400'}`} />
-                                                <div>
+                                                <div className="flex-grow">
                                                     <div className="font-medium text-gray-800 text-sm">{file.name}</div>
                                                     <div className="text-xs text-gray-500">{(file.size / 1024).toFixed(1)} KB</div>
                                                 </div>
-                                                <button
-                                                    onClick={(e) => { e.stopPropagation(); handleRemove(file.id); }}
-                                                    className="ml-2 text-gray-400 hover:text-red-500 transition-colors"
-                                                >
-                                                    <Trash2 className="h-4 w-4" />
-                                                </button>
+                                                <div className="flex items-center">
+                                                    <a
+                                                        href={file.url}
+                                                        download={file.name}
+                                                        className="text-gray-400 hover:text-orange-500 transition-colors p-1 mr-1"
+                                                        onClick={(e) => e.stopPropagation()}
+                                                        title="下载"
+                                                    >
+                                                        <Download className="h-4 w-4" />
+                                                    </a>
+                                                    <button
+                                                        onClick={(e) => { e.stopPropagation(); handleRemove(file.id); }}
+                                                        className="text-gray-400 hover:text-red-500 transition-colors p-1"
+                                                        title="删除"
+                                                    >
+                                                        <Trash2 className="h-4 w-4" />
+                                                    </button>
+                                                </div>
                                             </div>
                                         ))}
                                     </div>
@@ -866,6 +947,14 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                     >
                                                         <Eye className="h-3 w-3" /> 预览
                                                     </button>
+                                                    <a
+                                                        href={file.url}
+                                                        download={file.name}
+                                                        className="flex-1 flex items-center justify-center gap-2 py-1.5 text-sm text-gray-700 bg-gray-50 hover:bg-gray-100 rounded border border-gray-200 transition-colors"
+                                                        onClick={(e) => e.stopPropagation()}
+                                                    >
+                                                        <Download className="h-3 w-3" /> 下载
+                                                    </a>
                                                 </div>
                                             </div>
                                         ))}

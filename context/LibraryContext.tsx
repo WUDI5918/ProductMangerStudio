@@ -4,14 +4,14 @@ import React, { createContext, useContext } from 'react';
 import { LibraryItem, CustomComponentTemplate } from '../types.ts';
 
 interface LibraryContextType {
-  addToLibrary: (item: Omit<LibraryItem, 'id'>) => void;
-  addMultipleToLibrary: (items: Omit<LibraryItem, 'id'>[]) => void;
-  deleteFromLibrary: (id: string) => void;
-  updateLibraryItem: (item: LibraryItem, silent?: boolean) => void;
+  addToLibrary: (item: Omit<LibraryItem, 'id'>) => Promise<void>;
+  addMultipleToLibrary: (items: Omit<LibraryItem, 'id'>[]) => Promise<void>;
+  deleteFromLibrary: (id: string) => Promise<void>;
+  updateLibraryItem: (item: LibraryItem, silent?: boolean) => Promise<void>;
   templates: CustomComponentTemplate[];
-  addTemplate: (template: CustomComponentTemplate) => void;
-  deleteTemplate: (id: string) => void;
-  updateTemplate: (template: CustomComponentTemplate) => void;
+  addTemplate: (template: CustomComponentTemplate) => Promise<void>;
+  deleteTemplate: (id: string) => Promise<void>;
+  updateTemplate: (template: CustomComponentTemplate) => Promise<void>;
 }
 
 export const LibraryContext = createContext<LibraryContextType | undefined>(undefined);

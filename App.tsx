@@ -21,6 +21,7 @@ import { NamingIcon, LibraryIcon, LogoIcon, LockClosedIcon, LockOpenIcon, Chevro
 import { ToastProvider, useToast } from './context/ToastContext.tsx';
 import DataCenterPanel from './components/DataCenterPanel.tsx';
 import { DataProvider } from './context/DataContext.tsx';
+import { dbService } from './services/db.ts';
 
 
 
@@ -68,9 +69,19 @@ const AppContent: React.FC = () => {
     localStorage.setItem('app_openCategories', JSON.stringify(openCategories));
   }, [openCategories]);
 
-  // Persist library to localStorage
   useEffect(() => {
-    localStorage.setItem('app_library', JSON.stringify(library));
+    // Save lightweight version to localStorage for fast initial render
+    // Stripping out heavy base64 image data to avoid quota limits
+    const lightLibrary = library.map((item) => ({
+      ...item,
+      coverImageData: undefined,
+      customComponents: item.customComponents?.map(c => ({ ...c, imageUrl: undefined }))
+    }));
+    try {
+      localStorage.setItem('app_library', JSON.stringify(lightLibrary));
+    } catch (e) {
+      console.warn('Failed to save library to localStorage:', e);
+    }
   }, [library]);
 
   const [templates, setTemplates] = useState<CustomComponentTemplate[]>(() => {
@@ -78,25 +89,65 @@ const AppContent: React.FC = () => {
     return saved ? JSON.parse(saved) : [];
   });
 
+  // Background sync with IndexedDB
   useEffect(() => {
-    localStorage.setItem('app_component_templates', JSON.stringify(templates));
-  }, [templates]);
+    const syncData = async () => {
+      try {
+        let dbLib = await dbService.getLibraryItems();
+        let dbTemps = await dbService.getTemplates();
 
-  const addTemplate = useCallback((template: CustomComponentTemplate) => {
+        if (dbLib.length > 0) {
+          setLibrary(dbLib.sort((a, b) => panelOrder.indexOf(a.panelType) - panelOrder.indexOf(b.panelType)));
+        } else {
+          // One-time migration to DB
+          const savedLib = localStorage.getItem('app_library');
+          if (savedLib) {
+            const parsed = JSON.parse(savedLib);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              await dbService.addMultipleLibraryItems(parsed);
+            }
+          }
+        }
+
+        if (dbTemps.length > 0) {
+          setTemplates(dbTemps);
+        } else {
+          // One-time migration to DB
+          const savedTemps = localStorage.getItem('app_component_templates');
+          if (savedTemps) {
+            const parsed = JSON.parse(savedTemps);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              for (const t of parsed) {
+                await dbService.addTemplate(t);
+              }
+            }
+          }
+        }
+      } catch (error) {
+        console.error('Background sync failed:', error);
+      }
+    };
+    syncData();
+  }, []);
+
+  const addTemplate = useCallback(async (template: CustomComponentTemplate) => {
+    await dbService.addTemplate(template);
     setTemplates(prev => [...prev, template]);
     addToast('组件模板已保存', 'success');
   }, [addToast]);
 
-  const deleteTemplate = useCallback((id: string) => {
+  const deleteTemplate = useCallback(async (id: string) => {
+    await dbService.deleteTemplate(id);
     setTemplates(prev => prev.filter(t => t.id !== id));
     addToast('模板已删除', 'success');
   }, [addToast]);
 
-  const updateTemplate = useCallback((template: CustomComponentTemplate) => {
+  const updateTemplate = useCallback(async (template: CustomComponentTemplate) => {
+    await dbService.updateTemplate(template);
     setTemplates(prev => prev.map(t => t.id === template.id ? template : t));
   }, []);
 
-  const addToLibrary = useCallback((item: Omit<LibraryItem, 'id'>) => {
+  const addToLibrary = useCallback(async (item: Omit<LibraryItem, 'id'>) => {
     if (library.some(existingItem => existingItem.generatedName === item.generatedName)) {
       addToast('型号已存在，无需添加。', 'info');
       return;
@@ -120,11 +171,12 @@ const AppContent: React.FC = () => {
       customComponents: [...(item.customComponents || []), ...globalComponents]
     };
 
+    await dbService.addLibraryItem(newItem);
     setLibrary(prev => [...prev, newItem].sort((a, b) => panelOrder.indexOf(a.panelType) - panelOrder.indexOf(b.panelType)));
     addToast(`${newItem.generatedName} 已成功添加到库中!`, 'success');
   }, [library, templates, addToast]);
 
-  const addMultipleToLibrary = useCallback((items: Omit<LibraryItem, 'id'>[]) => {
+  const addMultipleToLibrary = useCallback(async (items: Omit<LibraryItem, 'id'>[]) => {
     const newItems = items.filter(item => !library.some(existingItem => existingItem.generatedName === item.generatedName));
     if (newItems.length === 0) {
       addToast('所有导入的型号都已存在，无需添加。', 'info');
@@ -148,16 +200,20 @@ const AppContent: React.FC = () => {
       id: new Date().toISOString() + Math.random() + idx,
       customComponents: [...(item.customComponents || []), ...globalComponents.map(gc => ({ ...gc, id: uuidv4() }))]
     }));
+
+    await dbService.addMultipleLibraryItems(itemsWithIds);
     setLibrary(prev => [...prev, ...itemsWithIds].sort((a, b) => panelOrder.indexOf(a.panelType) - panelOrder.indexOf(b.panelType)));
     addToast(`${itemsWithIds.length} 个新型号已成功添加到库中!`, 'success');
   }, [library, templates, addToast]);
 
-  const deleteFromLibrary = useCallback((id: string) => {
+  const deleteFromLibrary = useCallback(async (id: string) => {
+    await dbService.deleteLibraryItem(id);
     setLibrary(library => library.filter(item => item.id !== id));
     addToast('型号已从库中删除。', 'success');
   }, [addToast]);
 
-  const updateLibraryItem = useCallback((updatedItem: LibraryItem, silent: boolean = false) => {
+  const updateLibraryItem = useCallback(async (updatedItem: LibraryItem, silent: boolean = false) => {
+    await dbService.updateLibraryItem(updatedItem);
     setLibrary(prev => prev.map(item => item.id === updatedItem.id ? updatedItem : item));
     if (!silent) {
       addToast('产品信息已更新!', 'success');
@@ -249,6 +305,8 @@ const AppContent: React.FC = () => {
       ]
     }
   ];
+
+
 
   return (
     <LibraryContext.Provider value={contextValue}>
@@ -351,7 +409,7 @@ const AppContent: React.FC = () => {
             )}
 
             {/* Main Content */}
-            <main className={`flex-grow p-8 overflow-y-auto ${activeView === 'library' || activeView === 'datacenter' ? 'w-full' : ''}`}>
+            <main className={`flex-grow overflow-y-auto ${activeView === 'datacenter' ? 'w-full' : activeView === 'library' ? 'w-full p-8' : 'p-8'}`}>
               {activeView === 'naming' ? (
                 renderPanel()
               ) : activeView === 'library' ? (

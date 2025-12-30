@@ -23,6 +23,9 @@ export interface LibraryItem {
   brand: string;
   description?: string;
   partNumber?: string;
+  coverImageId?: string;
+  coverImageData?: string;
+  imageObjectFit?: 'contain' | 'cover' | 'fill';
   customComponents?: CustomComponent[];
 }
 

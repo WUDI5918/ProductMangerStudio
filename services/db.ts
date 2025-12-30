@@ -1,5 +1,5 @@
 import { openDB, DBSchema, IDBPDatabase } from 'idb';
-import { ProductFile, LibraryItem } from '../types';
+import { ProductFile, LibraryItem, CustomComponentTemplate } from '../types';
 
 interface ProductDB extends DBSchema {
     files: {
@@ -11,10 +11,18 @@ interface ProductDB extends DBSchema {
         key: string;
         value: LibraryItem;
     };
+    templates: {
+        key: string;
+        value: CustomComponentTemplate;
+    };
+    prefs: {
+        key: string;
+        value: any;
+    };
 }
 
 const DB_NAME = 'ProductManagerDB';
-const DB_VERSION = 3;
+const DB_VERSION = 5;
 
 let dbPromise: Promise<IDBPDatabase<ProductDB>>;
 
@@ -29,6 +37,16 @@ export const initDB = () => {
                 if (oldVersion < 3) {
                     if (!db.objectStoreNames.contains('library')) {
                         db.createObjectStore('library', { keyPath: 'id' });
+                    }
+                }
+                if (oldVersion < 4) {
+                    if (!db.objectStoreNames.contains('templates')) {
+                        db.createObjectStore('templates', { keyPath: 'id' });
+                    }
+                }
+                if (oldVersion < 5) {
+                    if (!db.objectStoreNames.contains('prefs')) {
+                        db.createObjectStore('prefs'); // No keyPath, we provide keys manually
                     }
                 }
             },
@@ -121,5 +139,38 @@ export const dbService = {
     async deleteLibraryItem(id: string): Promise<void> {
         const db = await initDB();
         await db.delete('library', id);
+    },
+
+    // --- Templates ---
+    async getTemplates(): Promise<CustomComponentTemplate[]> {
+        const db = await initDB();
+        return await db.getAll('templates');
+    },
+
+    async addTemplate(template: CustomComponentTemplate): Promise<void> {
+        const db = await initDB();
+        await db.put('templates', template);
+    },
+
+    async updateTemplate(template: CustomComponentTemplate): Promise<void> {
+        const db = await initDB();
+        await db.put('templates', template);
+    },
+
+    async deleteTemplate(id: string): Promise<void> {
+        const db = await initDB();
+        await db.delete('templates', id);
+    },
+
+    // --- Preferences (UI State, Drafts, etc.) ---
+    async getPref<T>(key: string, defaultValue: T): Promise<T> {
+        const db = await initDB();
+        const val = await db.get('prefs', key);
+        return val !== undefined ? val : defaultValue;
+    },
+
+    async setPref(key: string, value: any): Promise<void> {
+        const db = await initDB();
+        await db.put('prefs', value, key);
     }
 };
