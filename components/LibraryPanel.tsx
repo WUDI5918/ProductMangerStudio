@@ -5,6 +5,7 @@ import { usePermission } from '../context/PermissionContext.tsx';
 import { parseGeneratedName } from '../utils.ts';
 import { DataManagementIcon, EmptyLibraryIcon } from './Icons.tsx';
 import { useToast } from '../context/ToastContext.tsx';
+import DeleteConfirmationModal from './DeleteConfirmationModal.tsx';
 
 interface LibraryPanelProps {
   items: LibraryItem[];
@@ -18,6 +19,23 @@ const LibraryPanel: React.FC<LibraryPanelProps> = ({ items, onView, setLibrary }
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const { addToast } = useToast();
+
+  // Delete Modal State
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [itemToDelete, setItemToDelete] = useState<{ id: string; name: string } | null>(null);
+
+  const handleDeleteClick = (item: LibraryItem) => {
+    setItemToDelete({ id: item.id, name: item.generatedName });
+    setDeleteModalOpen(true);
+  };
+
+  const confirmDelete = () => {
+    if (itemToDelete) {
+      deleteFromLibrary(itemToDelete.id);
+      setDeleteModalOpen(false);
+      setItemToDelete(null);
+    }
+  };
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -222,7 +240,7 @@ const LibraryPanel: React.FC<LibraryPanelProps> = ({ items, onView, setLibrary }
                   <td className="px-6 py-4 text-center space-x-2">
                     <button onClick={(e) => { e.stopPropagation(); onView(item); }} className="font-medium text-orange-600 hover:underline">查看</button>
                     {permissionMode === 'edit' && (
-                      <button onClick={(e) => { e.stopPropagation(); deleteFromLibrary(item.id); }} className="font-medium text-red-600 hover:underline">删除</button>
+                      <button onClick={(e) => { e.stopPropagation(); handleDeleteClick(item); }} className="font-medium text-red-600 hover:underline">删除</button>
                     )}
                   </td>
                 </tr>
@@ -237,6 +255,13 @@ const LibraryPanel: React.FC<LibraryPanelProps> = ({ items, onView, setLibrary }
           </div>
         )}
       </div>
+
+      <DeleteConfirmationModal
+        isOpen={deleteModalOpen}
+        onClose={() => setDeleteModalOpen(false)}
+        onConfirm={confirmDelete}
+        itemName={itemToDelete?.name}
+      />
     </section>
   );
 };
