@@ -1091,15 +1091,15 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                         )}
                                                         <div className="flex flex-col">
                                                             {comp.fields.map((field) => (
-                                                                <div key={field.id} className="flex items-center px-6 py-2.5 odd:bg-white even:bg-gray-50/50 text-sm group transition-colors hover:bg-blue-50/30">
-                                                                    <div className="w-1/3 shrink-0 font-medium text-gray-500">{field.key || '未命名属性'}</div>
+                                                                <div key={field.id} className="flex items-start px-6 py-3 border-b border-dashed border-gray-100 last:border-0 hover:bg-slate-50 transition-colors group">
+                                                                    <div className="w-1/3 shrink-0 text-sm font-medium text-slate-400 pt-0.5 group-hover:text-slate-500 transition-colors">{field.key || '未命名属性'}</div>
                                                                     <div className="flex-1 grid grid-cols-3 gap-4">
                                                                         {(field.values || []).length > 0 ? (
                                                                             (field.values || []).map((val, idx) => (
-                                                                                <div key={idx} className="text-gray-900 font-semibold">{val}</div>
+                                                                                <div key={idx} className="text-sm font-semibold text-slate-700">{val}</div>
                                                                             ))
                                                                         ) : (
-                                                                            <div className="text-gray-300">-</div>
+                                                                            <div className="text-gray-200 text-xs italic">Empty</div>
                                                                         )}
                                                                     </div>
                                                                 </div>
