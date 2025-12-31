@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { useData } from '../context/DataContext.tsx';
 import { useLibrary } from '../context/LibraryContext.tsx';
 import { LibraryItem, ProductFile, FileCategory, CustomComponent, CustomComponentField } from '../types.ts';
-import { FileText, Image, Box, Paperclip, Upload, Trash2, Eye, Search, Edit2, Check, ExternalLink, Table2, ChevronDown, ChevronRight, Cpu, Plus, X, Settings, GripVertical, LayoutList, LayoutGrid, Columns3, ArrowUp, ArrowDown, Image as ImageIcon, Save, Star, Library, Bookmark, Printer, Zap, Activity, Layers, Aperture, Command, Database, Server, HardDrive, Shield, Terminal, Cable, Plug, Ruler, Scale, FlaskConical, Gem, Wrench, Hammer, Thermometer, Droplets, Download } from 'lucide-react';
+import { FileText, Image, Box, Paperclip, Upload, Trash2, Eye, Search, Edit2, Check, ExternalLink, Table2, ChevronDown, ChevronRight, Cpu, Plus, X, Settings, GripVertical, LayoutList, LayoutGrid, Columns3, ArrowUp, ArrowDown, Image as ImageIcon, Save, Star, Library, Bookmark, Printer, Zap, Activity, Layers, Aperture, Command, Database, Server, HardDrive, Shield, Terminal, Cable, Plug, Ruler, Scale, FlaskConical, Gem, Wrench, Hammer, Thermometer, Droplets, Download, Sparkles, Loader2 } from 'lucide-react';
 import ThreeDViewer from './ThreeDViewer.tsx';
 import { DatabaseIcon } from './Icons.tsx';
 import * as XLSX from 'xlsx';
@@ -12,6 +12,9 @@ import getCroppedImg from '../utils/cropImage';
 import { useReactToPrint } from 'react-to-print';
 import html2pdf from 'html2pdf.js';
 import { dbService } from '../services/db';
+import { extractProductDataFromText, generateProductDescription, isGeminiConfigured, getAIProviderName } from '../services/geminiService';
+import { extractTextFromPDF, isPDFFile } from '../utils/pdfParser';
+import { AISettingsModal, getAISettings } from './AISettingsModal';
 
 // Internal component to handle buffered input updates (fixes IME issues and reduces re-renders)
 const BufferedInput = ({ value: initialValue, onSave, className, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { value: string, onSave: (val: string) => void }) => {
@@ -224,6 +227,18 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
 
     const fileInputRef = React.useRef<HTMLInputElement>(null);
     const reportRef = useRef<HTMLDivElement>(null);
+    const pdfInputRef = useRef<HTMLInputElement>(null);
+
+    // AI PDF Extraction State
+    const [isAiExtracting, setIsAiExtracting] = useState(false);
+    const [aiError, setAiError] = useState<string | null>(null);
+    const [showAiSettings, setShowAiSettings] = useState(false);
+    const [showPdfSelectModal, setShowPdfSelectModal] = useState(false);
+
+    // Filter available PDF manuals
+    const manualPdfFiles = useMemo(() => {
+        return files.filter(f => f.category === 'manual' && f.name.toLowerCase().endsWith('.pdf'));
+    }, [files]);
 
     // React-to-print hook for high-quality PDF export with full color support
     const handlePrintPdf = useReactToPrint({
@@ -290,6 +305,88 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
         } catch (e) {
             console.error(e);
         }
+    };
+
+    // AI PDF Extraction Handler
+    const handleAiPdfExtract = async (file: ProductFile) => {
+        if (!selectedItem) return;
+
+        if (!isGeminiConfigured()) {
+            setAiError('AI API Key 未配置。请在 .env.local 文件中设置 VITE_DEEPSEEK_API_KEY 或 VITE_GEMINI_API_KEY');
+            return;
+        }
+
+        setIsAiExtracting(true);
+        setAiError(null);
+        setShowPdfSelectModal(false);
+
+        try {
+            // Fetch blob from Object URL
+            const response = await fetch(file.url);
+            const blob = await response.blob();
+            const pdfFile = new File([blob], file.name, { type: 'application/pdf' });
+
+            // Step 1: Extract text from PDF
+            const pdfText = await extractTextFromPDF(pdfFile);
+
+            if (!pdfText || pdfText.trim().length < 50) {
+                throw new Error('PDF 内容太少，无法提取有效数据');
+            }
+
+            // Step 2: Send to AI for structured extraction
+            const extractedData = await extractProductDataFromText(pdfText);
+
+            // Get current AI Settings for tab mode
+            const aiSettings = getAISettings();
+            const isSingleTab = aiSettings.componentGenerationMode === 'single_tab';
+
+            // Step 3: Convert extracted components to CustomComponent format
+            const newComponents: CustomComponent[] = extractedData.components.map(comp => ({
+                id: uuidv4(),
+                name: comp.name,
+                // Tab Mode Logic
+                tabName: isSingleTab ? '技术参数' : comp.tabName,
+                // Icon Mapping
+                icon: comp.icon,
+                fields: comp.fields.map(f => ({
+                    id: uuidv4(),
+                    key: f.key,
+                    values: f.values
+                }))
+            }));
+
+            // Step 4: Update the library item with new components
+            const existingComponents = selectedItem.customComponents || [];
+            const updatedComponents = [...existingComponents, ...newComponents];
+
+            // Also update description if extracted
+            const updates: Partial<LibraryItem> = {
+                customComponents: updatedComponents
+            };
+
+            if (extractedData.description && !selectedItem.description) {
+                updates.description = extractedData.description;
+            }
+
+            updateLibraryItem({ ...selectedItem, ...updates }, true);
+
+            setAiError(null);
+            alert(`✅ AI 识别成功！\n\n已自动创建 ${newComponents.length} 个组件：\n${newComponents.map(c => `• ${c.name}`).join('\n')}`);
+
+        } catch (error) {
+            console.error('AI extraction failed:', error);
+            setAiError(error instanceof Error ? error.message : 'AI 提取失败，请重试');
+        } finally {
+            setIsAiExtracting(false);
+        }
+    };
+
+    const handleAiButtonClick = () => {
+        if (manualPdfFiles.length === 0) {
+            setAiError('未找到产品手册(PDF)。请先在"数据列表-产品手册"类别上传 PDF 文件。');
+            return;
+        }
+        setShowPdfSelectModal(true);
     };
 
     useEffect(() => {
@@ -385,11 +482,16 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
     // Fetch files when item selected
     // Memoize selectedItem first to be used in effects
     const selectedItem = useMemo(() => {
-        // First look in local datasets (Data Center independent store)
-        const ds = datasets.find(d => d.id === selectedItemId);
-        if (ds) return ds;
-        // Fallback to items (Library context)
-        return items.find(i => i.id === selectedItemId);
+        // Priority conflict resolution:
+        // Use Library Item (items prop) as the source of truth for metadata (name, type, etc.)
+        // Merge with Dataset Item (local DB state) to ensure we have all fields if any are missing/lazy-loaded
+        const libItem = items.find(i => i.id === selectedItemId);
+        const dsItem = datasets.find(d => d.id === selectedItemId);
+
+        if (libItem && dsItem) {
+            return { ...dsItem, ...libItem };
+        }
+        return libItem || dsItem || null;
     }, [datasets, items, selectedItemId]);
 
     // Fetch files when item selected
@@ -1263,6 +1365,61 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                             {/* Main Editor */}
                                             <div className="flex-1 overflow-y-auto p-10 space-y-8 bg-gray-50/30">
 
+                                                {/* AI PDF Extraction Banner */}
+                                                <div className="bg-white rounded-2xl border border-gray-200 p-6 relative overflow-hidden shadow-sm hover:shadow-md transition-shadow">
+                                                    {/* Subtle decoration */}
+                                                    <div className="absolute top-0 right-0 w-32 h-32 bg-blue-50/50 rounded-bl-full -mr-8 -mt-8 pointer-events-none"></div>
+
+                                                    <div className="relative">
+                                                        <div className="flex items-center gap-4 mb-5">
+                                                            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-lg shadow-blue-200">
+                                                                <Sparkles className="h-5 w-5" />
+                                                            </div>
+                                                            <div className="flex-1">
+                                                                <div className="flex items-center gap-2">
+                                                                    <h4 className="font-bold text-gray-900 text-base">AI 智能识别</h4>
+                                                                    <span className="px-2 py-0.5 bg-blue-50 text-blue-700 text-[10px] font-bold rounded border border-blue-100">
+                                                                        {getAIProviderName()}
+                                                                    </span>
+                                                                </div>
+                                                                <p className="text-xs text-gray-500 mt-0.5">上传 PDF 规格书，自动提取并生成组件参数</p>
+                                                            </div>
+                                                            <button
+                                                                onClick={() => setShowAiSettings(true)}
+                                                                className="p-2 hover:bg-gray-100 rounded-lg text-gray-400 hover:text-gray-900 transition-colors"
+                                                                title="AI 设置"
+                                                            >
+                                                                <Settings className="h-5 w-5" />
+                                                            </button>
+                                                        </div>
+
+                                                        <button
+                                                            onClick={handleAiButtonClick}
+                                                            disabled={isAiExtracting}
+                                                            className="w-full py-3 bg-blue-600 text-white rounded-xl font-bold text-sm hover:bg-blue-700 transition-all shadow-lg shadow-blue-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 group"
+                                                        >
+                                                            {isAiExtracting ? (
+                                                                <>
+                                                                    <Loader2 className="h-4 w-4 animate-spin text-blue-200" />
+                                                                    <span className="text-white">正在分析 PDF...</span>
+                                                                </>
+                                                            ) : (
+                                                                <>
+                                                                    <FileText className="h-4 w-4 text-blue-200 group-hover:text-white transition-colors" />
+                                                                    选择产品手册开始识别
+                                                                </>
+                                                            )}
+                                                        </button>
+
+                                                        {aiError && (
+                                                            <div className="mt-3 p-3 bg-red-50 border border-red-100 rounded-lg text-red-600 text-xs font-medium flex items-start gap-2 animate-in fade-in slide-in-from-top-1">
+                                                                <X className="h-4 w-4 shrink-0 mt-0.5" />
+                                                                <span>{aiError}</span>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </div>
+
 
                                                 {selectedItem.customComponents?.map((comp, compIdx) => (
                                                     <div key={comp.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm hover:shadow-md transition-all overflow-hidden group">
@@ -2125,6 +2282,52 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                 itemName={itemToDelete?.name}
                 description="的所有数据吗？"
             />
+
+            <AISettingsModal
+                isOpen={showAiSettings}
+                onClose={() => setShowAiSettings(false)}
+            />
+
+            {showPdfSelectModal && (
+                <div className="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-8 backdrop-blur-sm animate-in fade-in">
+                    <div className="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden animate-in zoom-in-95 border border-gray-100">
+                        <div className="p-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+                            <h3 className="font-bold text-gray-900 flex items-center gap-2">
+                                <FileText className="w-5 h-5 text-blue-600" />
+                                选择产品手册
+                            </h3>
+                            <button onClick={() => setShowPdfSelectModal(false)} className="p-1 hover:bg-gray-200 rounded-full transition-colors text-gray-400 hover:text-gray-600">
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+                        <div className="p-2 max-h-[60vh] overflow-y-auto space-y-1">
+                            {manualPdfFiles.map(file => (
+                                <button
+                                    key={file.id}
+                                    onClick={() => handleAiPdfExtract(file)}
+                                    className="w-full text-left p-3 hover:bg-blue-50 hover:border-blue-100 border border-transparent rounded-xl flex items-center gap-3 transition-colors group"
+                                >
+                                    <div className="w-10 h-10 rounded-lg bg-red-50 border border-red-100 flex items-center justify-center text-red-500 shrink-0 group-hover:bg-white group-hover:scale-110 transition-all">
+                                        <FileText className="w-5 h-5" />
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                        <div className="font-bold text-gray-800 truncate group-hover:text-blue-700 text-sm">{file.name}</div>
+                                        <div className="text-[10px] text-gray-400 mt-0.5 font-mono">{(file.size / 1024 / 1024).toFixed(2)} MB • {new Date(file.uploadDate).toLocaleDateString()}</div>
+                                    </div>
+                                    <div className="opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <div className="p-1.5 bg-blue-600 rounded-full text-white shadow-lg shadow-blue-200">
+                                            <Sparkles className="w-3 h-3" />
+                                        </div>
+                                    </div>
+                                </button>
+                            ))}
+                        </div>
+                        <div className="p-3 bg-gray-50 text-[10px] text-gray-400 text-center border-t border-gray-100">
+                            请选择一个 PDF 文件进行 AI 分析
+                        </div>
+                    </div>
+                </div>
+            )}
         </div >
     );
 };
