@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useData } from '../context/DataContext.tsx';
 import { useLibrary } from '../context/LibraryContext.tsx';
 import { LibraryItem, ProductFile, FileCategory, CustomComponent, CustomComponentField } from '../types.ts';
@@ -9,8 +9,38 @@ import * as XLSX from 'xlsx';
 import { v4 as uuidv4 } from 'uuid';
 import Cropper from 'react-easy-crop';
 import getCroppedImg from '../utils/cropImage';
+import { useReactToPrint } from 'react-to-print';
 import html2pdf from 'html2pdf.js';
 import { dbService } from '../services/db';
+
+// Internal component to handle buffered input updates (fixes IME issues and reduces re-renders)
+const BufferedInput = ({ value: initialValue, onSave, className, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { value: string, onSave: (val: string) => void }) => {
+    const [value, setValue] = useState(initialValue);
+
+    useEffect(() => {
+        setValue(initialValue);
+    }, [initialValue]);
+
+    return (
+        <input
+            {...props}
+            className={className}
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            onBlur={() => {
+                if (value !== initialValue) {
+                    onSave(value);
+                }
+            }}
+            onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                    e.currentTarget.blur();
+                }
+                props.onKeyDown?.(e);
+            }}
+        />
+    );
+};
 
 interface DataCenterPanelProps {
     items: LibraryItem[];
@@ -193,6 +223,33 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
     const [isCropping, setIsCropping] = useState(false);
 
     const fileInputRef = React.useRef<HTMLInputElement>(null);
+    const reportRef = useRef<HTMLDivElement>(null);
+
+    // React-to-print hook for high-quality PDF export with full color support
+    const handlePrintPdf = useReactToPrint({
+        contentRef: reportRef,
+        pageStyle: `
+            @page {
+                size: A4;
+                margin: 10mm;
+            }
+            @media print {
+                html, body {
+                    -webkit-print-color-adjust: exact !important;
+                    print-color-adjust: exact !important;
+                    color-adjust: exact !important;
+                }
+                * {
+                    -webkit-print-color-adjust: exact !important;
+                    print-color-adjust: exact !important;
+                    color-adjust: exact !important;
+                }
+                .no-print {
+                    display: none !important;
+                }
+            }
+        `,
+    });
 
     const handleImageUploadTrigger = () => {
         if (isEditing && fileInputRef.current) {
@@ -1244,13 +1301,13 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                                 {/* Tab Name Input */}
                                                                 <div className="flex items-center gap-2 group/tabname">
                                                                     <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest group-hover/tabname:text-blue-500 transition-colors">标签:</span>
-                                                                    <input
+                                                                    <BufferedInput
                                                                         className="text-xs font-bold text-gray-600 focus:text-blue-700 bg-transparent focus:bg-blue-50 focus:outline-none rounded px-2 py-1 transition-all w-40 placeholder:text-gray-300"
                                                                         value={comp.tabName || ''}
                                                                         placeholder="未命名标签"
-                                                                        onChange={(e) => {
+                                                                        onSave={(val) => {
                                                                             const updatedComponents = [...(selectedItem.customComponents || [])];
-                                                                            updatedComponents[compIdx].tabName = e.target.value;
+                                                                            updatedComponents[compIdx].tabName = val;
                                                                             updateLibraryItem({ ...selectedItem, customComponents: updatedComponents }, true);
                                                                         }}
                                                                     />
@@ -1290,13 +1347,13 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
 
                                                                 <div className="flex-1">
                                                                     <div className="flex-1">
-                                                                        <input
+                                                                        <BufferedInput
                                                                             className="font-black text-lg text-gray-900 bg-transparent focus:bg-gray-50 focus:outline-none focus:ring-0 rounded px-2 py-1 transition-all w-full placeholder:text-gray-300"
                                                                             value={comp.name}
                                                                             placeholder="例如：电气参数组件"
-                                                                            onChange={(e) => {
+                                                                            onSave={(val) => {
                                                                                 const updatedComponents = [...(selectedItem.customComponents || [])];
-                                                                                updatedComponents[compIdx].name = e.target.value;
+                                                                                updatedComponents[compIdx].name = val;
                                                                                 updateLibraryItem({ ...selectedItem, customComponents: updatedComponents }, true);
                                                                             }}
                                                                         />
@@ -1447,13 +1504,13 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
 
                                                                         <div className="flex-1 grid grid-cols-2 gap-4">
                                                                             <div>
-                                                                                <input
+                                                                                <BufferedInput
                                                                                     placeholder="例如：额定电压"
                                                                                     className="w-full text-xs font-medium text-gray-700 bg-white border border-gray-200 rounded-lg px-3 py-1.5 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/5 focus:outline-none transition-all placeholder:text-gray-300"
                                                                                     value={field.key}
-                                                                                    onChange={(e) => {
+                                                                                    onSave={(val) => {
                                                                                         const updatedComponents = [...(selectedItem.customComponents || [])];
-                                                                                        updatedComponents[compIdx].fields[fieldIdx].key = e.target.value;
+                                                                                        updatedComponents[compIdx].fields[fieldIdx].key = val;
                                                                                         updateLibraryItem({ ...selectedItem, customComponents: updatedComponents }, true);
                                                                                     }}
                                                                                 />
@@ -1461,16 +1518,16 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                                             <div className="flex flex-col gap-2">
                                                                                 {(field.values || []).map((val, valIdx) => (
                                                                                     <div key={valIdx} className="relative group/value flex items-center">
-                                                                                        <input
+                                                                                        <BufferedInput
                                                                                             placeholder="例如：24V DC"
                                                                                             className="w-full text-xs font-medium text-gray-700 bg-white border border-gray-200 rounded-lg px-3 py-1.5 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/5 focus:outline-none transition-all placeholder:text-gray-300"
                                                                                             value={val}
-                                                                                            onChange={(e) => {
+                                                                                            onSave={(newVal) => {
                                                                                                 const updatedComponents = [...(selectedItem.customComponents || [])];
                                                                                                 if (!updatedComponents[compIdx].fields[fieldIdx].values) {
                                                                                                     updatedComponents[compIdx].fields[fieldIdx].values = [''];
                                                                                                 }
-                                                                                                updatedComponents[compIdx].fields[fieldIdx].values[valIdx] = e.target.value;
+                                                                                                updatedComponents[compIdx].fields[fieldIdx].values[valIdx] = newVal;
                                                                                                 updateLibraryItem({ ...selectedItem, customComponents: updatedComponents }, true);
                                                                                             }}
                                                                                         />
@@ -1674,18 +1731,24 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                         <Download className="w-4 h-4" /> 导出
                                                         <ChevronDown className="w-3 h-3" />
                                                     </button>
-                                                    <div className="absolute right-0 top-full mt-1 bg-white rounded-xl shadow-xl border border-gray-100 overflow-hidden opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50 min-w-[140px]">
+                                                    <div className="absolute right-0 top-full mt-1 bg-white rounded-xl shadow-xl border border-gray-100 overflow-hidden opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50 min-w-[160px]">
+                                                        {/* PDF Export - Direct Download */}
                                                         <button
                                                             onClick={async () => {
-                                                                const element = document.getElementById('printable-report');
+                                                                const element = reportRef.current;
                                                                 if (element) {
                                                                     await document.fonts.ready;
-                                                                    element.scrollTop = 0;
                                                                     const opt = {
-                                                                        margin: [5, 5, 5, 5] as [number, number, number, number],
-                                                                        filename: `${selectedItem.generatedName || selectedItem.productName}_产品规格报告.pdf`,
+                                                                        margin: [10, 10, 10, 10] as [number, number, number, number],
+                                                                        filename: `${selectedItem?.generatedName || selectedItem?.productName || '产品'}_规格报告.pdf`,
                                                                         image: { type: 'png' as const, quality: 1 },
-                                                                        html2canvas: { scale: 3, useCORS: true, logging: false, letterRendering: true, foreignObjectRendering: false },
+                                                                        html2canvas: {
+                                                                            scale: 2,
+                                                                            useCORS: true,
+                                                                            logging: false,
+                                                                            letterRendering: true,
+                                                                            backgroundColor: '#ffffff'
+                                                                        },
                                                                         jsPDF: { unit: 'mm' as const, format: 'a4' as const, orientation: 'portrait' as const },
                                                                         pagebreak: { mode: 'css' as const, avoid: '.avoid-break' }
                                                                     };
@@ -1696,9 +1759,19 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                         >
                                                             <FileText className="w-4 h-4" /> 导出为 PDF
                                                         </button>
+
+                                                        {/* Print - Opens Print Dialog */}
+                                                        <button
+                                                            onClick={() => handlePrintPdf()}
+                                                            className="w-full px-4 py-3 text-left text-sm font-medium text-gray-700 hover:bg-purple-50 hover:text-purple-600 flex items-center gap-3 transition-colors border-t border-gray-50"
+                                                        >
+                                                            <Printer className="w-4 h-4" /> 打印
+                                                        </button>
+
+                                                        {/* Image Export */}
                                                         <button
                                                             onClick={async () => {
-                                                                const element = document.getElementById('printable-report');
+                                                                const element = reportRef.current;
                                                                 if (element) {
                                                                     await document.fonts.ready;
                                                                     const originalHeight = element.style.height;
@@ -1720,7 +1793,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                                             const url = URL.createObjectURL(blob);
                                                                             const link = document.createElement('a');
                                                                             link.href = url;
-                                                                            link.download = `${selectedItem.generatedName || selectedItem.productName}_产品规格报告.png`;
+                                                                            link.download = `${selectedItem?.generatedName || selectedItem?.productName || '产品'}_规格报告.png`;
                                                                             document.body.appendChild(link);
                                                                             link.click();
                                                                             document.body.removeChild(link);
@@ -1729,7 +1802,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                                     }, 'image/png', 1);
                                                                 }
                                                             }}
-                                                            className="w-full px-4 py-3 text-left text-sm font-medium text-gray-700 hover:bg-green-50 hover:text-green-600 flex items-center gap-3 transition-colors"
+                                                            className="w-full px-4 py-3 text-left text-sm font-medium text-gray-700 hover:bg-green-50 hover:text-green-600 flex items-center gap-3 transition-colors border-t border-gray-50"
                                                         >
                                                             <ImageIcon className="w-4 h-4" /> 导出为图片
                                                         </button>
@@ -1783,15 +1856,27 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                             </div>
                                         )}
 
-                                        <div id="printable-report" className="flex-1 overflow-y-auto p-6 bg-white print:p-0">
+                                        <div ref={reportRef} id="printable-report" className="flex-1 overflow-y-auto p-6 bg-white print:p-0">
                                             <style>{`
                                                 @media print {
                                                     @page {
                                                         margin: 15mm;
                                                     }
                                                     body * { visibility: hidden; }
-                                                    #printable-report, #printable-report * { visibility: visible; }
-                                                    #printable-report { position: absolute; left: 0; top: 0; width: 100%; padding: 0; }
+                                                    #printable-report, #printable-report * { 
+                                                        visibility: visible;
+                                                        -webkit-print-color-adjust: exact !important;
+                                                        print-color-adjust: exact !important;
+                                                        color-adjust: exact !important;
+                                                    }
+                                                    #printable-report { 
+                                                        position: absolute; 
+                                                        left: 0; 
+                                                        top: 0; 
+                                                        width: 100%; 
+                                                        padding: 0;
+                                                        background: white !important;
+                                                    }
                                                 }
                                                 .avoid-break {
                                                     page-break-inside: avoid !important;
@@ -1825,7 +1910,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                             </h4>
                                                             <dl className="grid grid-cols-1 gap-6">
                                                                 <div className="flex items-center justify-between group">
-                                                                    <dt className="text-gray-400 text-[10px] font-black uppercase tracking-widest group-hover:text-orange-500 transition-colors">Part Number</dt>
+                                                                    <dt className="text-gray-400 text-[10px] font-black uppercase tracking-widest group-hover:text-orange-500 transition-colors">Part Number / 零件号</dt>
                                                                     <dd className="font-mono font-black text-gray-900 border-b border-gray-200 pb-1 min-w-[120px] text-right">{selectedItem.partNumber || 'N/A'}</dd>
                                                                 </div>
                                                                 <div className="flex items-center justify-between group">
@@ -1833,7 +1918,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                                     <dd className="font-black text-gray-900 border-b border-gray-200 pb-1 min-w-[120px] text-right">{selectedItem.generatedName || 'N/A'}</dd>
                                                                 </div>
                                                                 <div className="flex items-center justify-between group">
-                                                                    <dt className="text-gray-400 text-[10px] font-black uppercase tracking-widest group-hover:text-orange-500 transition-colors">Origin/Brand</dt>
+                                                                    <dt className="text-gray-400 text-[10px] font-black uppercase tracking-widest group-hover:text-orange-500 transition-colors">Origin/Brand / 品牌</dt>
                                                                     <dd className="font-black text-gray-900 border-b border-gray-200 pb-1 min-w-[120px] text-right">{selectedItem.brand}</dd>
                                                                 </div>
                                                             </dl>
@@ -1892,7 +1977,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                                                 <div className="flex items-center gap-2 mt-0.5">
                                                                                     <span className="text-[9px] text-orange-600 font-black uppercase tracking-widest">{comp.tabName}</span>
                                                                                     <span className="w-0.5 h-0.5 bg-gray-300 rounded-full"></span>
-                                                                                    <span className="text-[9px] text-gray-400 font-bold uppercase tracking-widest leading-none">Modules/Spec Group</span>
+                                                                                    <span className="text-[9px] text-gray-400 font-bold uppercase tracking-widest leading-none">Modules/Spec Group / 模块规格组</span>
                                                                                 </div>
                                                                             </div>
                                                                         </div>
@@ -1976,11 +2061,11 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                         </div>
                                                         <div className="flex justify-between items-end">
                                                             <div>
-                                                                <div className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-1">Prepared By</div>
+                                                                <div className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-1">Prepared By / 编制</div>
                                                                 <div className="text-sm font-black text-gray-900 uppercase">{reportPreparedBy}</div>
                                                             </div>
                                                             <div className="text-right">
-                                                                <div className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-1">Date</div>
+                                                                <div className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-1">Date / 日期</div>
                                                                 <div className="text-sm font-bold text-gray-900 font-mono italic">{new Date().toLocaleDateString('zh-CN')}</div>
                                                             </div>
                                                         </div>
@@ -1994,12 +2079,12 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                         </div>
                                                         <div className="flex justify-between items-end">
                                                             <div>
-                                                                <div className="text-[10px] font-black text-orange-500 uppercase tracking-[0.2em] mb-1">Authenticated By</div>
+                                                                <div className="text-[10px] font-black text-orange-500 uppercase tracking-[0.2em] mb-1">Authenticated By / 审核</div>
                                                                 <div className="text-sm font-black text-orange-900 uppercase">{reportAuthenticatedBy}</div>
                                                             </div>
                                                             <div className="text-right">
-                                                                <div className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-1">Stamp/Seal</div>
-                                                                <div className="text-sm font-medium text-gray-400 italic">Electronic Sign-off</div>
+                                                                <div className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-1">Stamp/Seal / 印章</div>
+                                                                <div className="text-sm font-medium text-gray-400 italic">Electronic Sign-off / 电子签章</div>
                                                             </div>
                                                         </div>
                                                     </div>
@@ -2008,14 +2093,14 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                 {/* Footer with Traceability */}
                                                 <div className="pt-2 border-t-[4px] border-slate-900 flex justify-between items-center text-[10px] text-gray-400 font-black uppercase tracking-[0.3em]">
                                                     <div className="flex items-center gap-6">
-                                                        <div className="px-3 py-1 bg-slate-900 text-white rounded font-black">CONFIDENTIAL</div>
+                                                        <div className="px-3 py-1 bg-slate-900 text-white rounded font-black">CONFIDENTIAL / 机密</div>
                                                         <div className="flex items-center gap-2 px-3 py-1 bg-gray-50 rounded-lg border border-gray-100">
                                                             <div className="w-2 h-2 rounded-full bg-green-500"></div>
-                                                            <span className="text-[9px] font-bold text-gray-500 uppercase">Status: Approved</span>
+                                                            <span className="text-[9px] font-bold text-gray-500 uppercase">Status / 状态: Approved / 已审批</span>
                                                         </div>
                                                     </div>
                                                     <div className="flex items-center gap-6">
-                                                        <span>Date: {new Date().toLocaleDateString('zh-CN')}</span>
+                                                        <span>Date / 日期: {new Date().toLocaleDateString('zh-CN')}</span>
                                                     </div>
                                                 </div>
                                             </div>
