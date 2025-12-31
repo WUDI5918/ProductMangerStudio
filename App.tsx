@@ -451,7 +451,7 @@ const AppContent: React.FC = () => {
             )}
 
             {/* Main Content */}
-            <main className={`flex-grow overflow-y-auto ${activeView === 'datacenter' ? 'w-full' : activeView === 'library' ? 'w-full p-8' : 'p-8'}`}>
+            <main className={`flex-grow ${activeView === 'datacenter' ? 'w-full overflow-hidden' : `overflow-y-auto ${activeView === 'library' ? 'w-full p-8' : 'p-8'}`}`}>
               {activeView === 'naming' ? (
                 renderPanel()
               ) : activeView === 'library' ? (

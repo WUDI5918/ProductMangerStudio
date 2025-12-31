@@ -1015,7 +1015,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                         </div>
 
                         {/* Tabs */}
-                        <div className="flex border-b border-gray-200 bg-gray-50 px-6 overflow-x-auto">
+                        <div className="flex shrink-0 border-b border-gray-200 bg-gray-50 px-6 overflow-x-auto no-scrollbar">
                             {dynamicTabs.map(tab => (
                                 <button
                                     key={tab.id}
