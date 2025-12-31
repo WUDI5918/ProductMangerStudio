@@ -167,6 +167,13 @@ const AppContent: React.FC = () => {
       return;
     }
 
+    // Check Data Center for existing item to avoid duplicates and restore link
+    const datasets = await dbService.getDatasets();
+    const existingDataset = datasets.find(d => d.generatedName === item.generatedName);
+
+    // Use existing ID if available, otherwise generate new one
+    const newId = existingDataset ? existingDataset.id : new Date().toISOString();
+
     // Include global components
     const globalComponents = templates
       .filter(t => t.isGlobal)
@@ -181,20 +188,28 @@ const AppContent: React.FC = () => {
 
     const newItem = {
       ...item,
-      id: new Date().toISOString(),
+      id: newId,
       customComponents: [...(item.customComponents || []), ...globalComponents]
     };
 
     await dbService.addLibraryItem(newItem);
 
-    // Also add to data center (independent storage)
-    await dbService.addDataset({
-      ...newItem,
-      createdAt: new Date().toISOString()
-    });
+    if (existingDataset) {
+      // Update existing dataset with new specs, but preserve createdAt
+      await dbService.addDataset({ // addDataset effectively puts/overwrites
+        ...newItem,
+        createdAt: existingDataset.createdAt
+      });
+    } else {
+      // Add new dataset
+      await dbService.addDataset({
+        ...newItem,
+        createdAt: new Date().toISOString()
+      });
+    }
 
     setLibrary(prev => [...prev, newItem].sort((a, b) => panelOrder.indexOf(a.panelType) - panelOrder.indexOf(b.panelType)));
-    addToast(`${newItem.generatedName} 已成功添加到库中!`, 'success');
+    addToast(`${newItem.generatedName} 已成功${existingDataset ? '恢复' : '添加'}到库中!`, 'success');
   }, [library, templates, addToast]);
 
   const addMultipleToLibrary = useCallback(async (items: Omit<LibraryItem, 'id'>[]) => {
@@ -203,6 +218,8 @@ const AppContent: React.FC = () => {
       addToast('所有导入的型号都已存在，无需添加。', 'info');
       return;
     }
+
+    const datasets = await dbService.getDatasets();
 
     // Include global components for each new item
     const globalComponents = templates
@@ -216,24 +233,34 @@ const AppContent: React.FC = () => {
         imageUrl: t.imageUrl
       }));
 
-    const itemsWithIds = newItems.map((item, idx) => ({
-      ...item,
-      id: new Date().toISOString() + Math.random() + idx,
-      customComponents: [...(item.customComponents || []), ...globalComponents.map(gc => ({ ...gc, id: uuidv4() }))]
-    }));
-
-    await dbService.addMultipleLibraryItems(itemsWithIds);
-
-    // Also add to data center (independent storage)
-    for (const item of itemsWithIds) {
-      await dbService.addDataset({
+    const itemsWithIds = newItems.map((item, idx) => {
+      const existingDataset = datasets.find(d => d.generatedName === item.generatedName);
+      return {
         ...item,
-        createdAt: new Date().toISOString()
+        // Reuse existing ID if found, else new ID
+        id: existingDataset ? existingDataset.id : (new Date().toISOString() + Math.random() + idx),
+        customComponents: [...(item.customComponents || []), ...globalComponents.map(gc => ({ ...gc, id: uuidv4() }))],
+        __existingCreatedAt: existingDataset?.createdAt // Temporary flag for processing
+      };
+    });
+
+    // Remove the temporary flag before saving to Library
+    const libraryItemsToSave = itemsWithIds.map(({ __existingCreatedAt, ...rest }) => rest);
+    await dbService.addMultipleLibraryItems(libraryItemsToSave);
+
+    // Sync to Data Center
+    for (const item of itemsWithIds) {
+      // Remove temporary flag for dataset storage
+      const { __existingCreatedAt, ...itemData } = item;
+
+      await dbService.addDataset({
+        ...itemData,
+        createdAt: __existingCreatedAt || new Date().toISOString()
       });
     }
 
-    setLibrary(prev => [...prev, ...itemsWithIds].sort((a, b) => panelOrder.indexOf(a.panelType) - panelOrder.indexOf(b.panelType)));
-    addToast(`${itemsWithIds.length} 个新型号已成功添加到库中!`, 'success');
+    setLibrary(prev => [...prev, ...libraryItemsToSave].sort((a, b) => panelOrder.indexOf(a.panelType) - panelOrder.indexOf(b.panelType)));
+    addToast(`${libraryItemsToSave.length} 个新型号已成功添加到库中!`, 'success');
   }, [library, templates, addToast]);
 
   const deleteFromLibrary = useCallback(async (id: string) => {
