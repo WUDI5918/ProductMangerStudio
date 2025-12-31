@@ -3,17 +3,21 @@ import { LibraryItem } from '../types.ts';
 import { useLibrary } from '../context/LibraryContext.tsx';
 import { usePermission } from '../context/PermissionContext.tsx';
 import { parseGeneratedName } from '../utils.ts';
+
 import { DataManagementIcon, EmptyLibraryIcon } from './Icons.tsx';
 import { useToast } from '../context/ToastContext.tsx';
 import DeleteConfirmationModal from './DeleteConfirmationModal.tsx';
+
+import { Database, Eye, Trash2 } from 'lucide-react';
 
 interface LibraryPanelProps {
   items: LibraryItem[];
   onView: (item: LibraryItem) => void;
   setLibrary: React.Dispatch<React.SetStateAction<LibraryItem[]>>;
+  onAddToDataCenter: (item: LibraryItem) => void;
 }
 
-const LibraryPanel: React.FC<LibraryPanelProps> = ({ items, onView, setLibrary }) => {
+const LibraryPanel: React.FC<LibraryPanelProps> = ({ items, onView, setLibrary, onAddToDataCenter }) => {
   const { deleteFromLibrary, addMultipleToLibrary } = useLibrary();
   const { permissionMode } = usePermission();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -237,11 +241,37 @@ const LibraryPanel: React.FC<LibraryPanelProps> = ({ items, onView, setLibrary }
                   <td className="px-6 py-4 font-mono">{item.generatedName}</td>
                   <td className="px-6 py-4">{item.productName}</td>
                   <td className="px-6 py-4">{item.brand}</td>
-                  <td className="px-6 py-4 text-center space-x-2">
-                    <button onClick={(e) => { e.stopPropagation(); onView(item); }} className="font-medium text-orange-600 hover:underline">查看</button>
-                    {permissionMode === 'edit' && (
-                      <button onClick={(e) => { e.stopPropagation(); handleDeleteClick(item); }} className="font-medium text-red-600 hover:underline">删除</button>
-                    )}
+                  <td className="px-6 py-4">
+                    <div className="flex items-center justify-center gap-3">
+                      <button
+                        onClick={(e) => { e.stopPropagation(); onView(item); }}
+                        className="flex items-center gap-1.5 px-2 py-1.5 text-gray-500 hover:text-orange-600 hover:bg-orange-50 rounded-lg transition-all text-xs font-semibold group"
+                        title="查看详情"
+                      >
+                        <Eye className="w-3.5 h-3.5 group-hover:scale-110 transition-transform" />
+                        查看
+                      </button>
+
+                      <button
+                        onClick={(e) => { e.stopPropagation(); onAddToDataCenter(item); }}
+                        className="flex items-center gap-1.5 px-2 py-1.5 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-all text-xs font-semibold group"
+                        title="同步到数据中心"
+                      >
+                        <Database className="w-3.5 h-3.5 group-hover:scale-110 transition-transform" />
+                        同步
+                      </button>
+
+                      {permissionMode === 'edit' && (
+                        <button
+                          onClick={(e) => { e.stopPropagation(); handleDeleteClick(item); }}
+                          className="flex items-center gap-1.5 px-2 py-1.5 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all text-xs font-semibold group"
+                          title="删除型号"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 group-hover:scale-110 transition-transform" />
+                          删除
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}

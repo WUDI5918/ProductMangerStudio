@@ -482,17 +482,26 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
     // Fetch files when item selected
     // Memoize selectedItem first to be used in effects
     const selectedItem = useMemo(() => {
-        // Priority conflict resolution:
-        // Use Library Item (items prop) as the source of truth for metadata (name, type, etc.)
-        // Merge with Dataset Item (local DB state) to ensure we have all fields if any are missing/lazy-loaded
-        const libItem = items.find(i => i.id === selectedItemId);
+        // Data Center should ONLY show items that exist in its own datasets (IndexedDB)
+        // This prevents showing items that are only in the Library but not synced to Data Center
         const dsItem = datasets.find(d => d.id === selectedItemId);
+        if (!dsItem) return null;
 
-        if (libItem && dsItem) {
+        // If the item also exists in Library, merge to get latest metadata
+        const libItem = items.find(i => i.id === selectedItemId);
+        if (libItem) {
             return { ...dsItem, ...libItem };
         }
-        return libItem || dsItem || null;
+        return dsItem;
     }, [datasets, items, selectedItemId]);
+
+    // Auto-clear selection if the selected item is not in datasets
+    useEffect(() => {
+        if (selectedItemId && datasets.length > 0 && !datasets.find(d => d.id === selectedItemId)) {
+            // Selected item is not in Data Center, clear selection
+            setSelectedItemId(null);
+        }
+    }, [selectedItemId, datasets]);
 
     // Fetch files when item selected
     React.useEffect(() => {
