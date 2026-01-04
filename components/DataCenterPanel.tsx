@@ -389,13 +389,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
         setShowPdfSelectModal(true);
     };
 
-    useEffect(() => {
-        // Expand all components by default when item changes
-        if (selectedItemId) {
-            const compIds = items.find(i => i.id === selectedItemId)?.customComponents?.map(c => c.id) || [];
-            setExpandedComponents(new Set(compIds));
-        }
-    }, [selectedItemId, items]);
+
 
     useEffect(() => {
         if (selectedItemId) {
@@ -770,7 +764,14 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                     {filteredDatasets.map(item => (
                         <div
                             key={item.id}
-                            onClick={() => { setSelectedItemId(item.id); setPreviewFile(null); }}
+                            onClick={() => {
+                                if (selectedItemId !== item.id) {
+                                    // Clear expanded components when switching products
+                                    setExpandedComponents(new Set());
+                                }
+                                setSelectedItemId(item.id);
+                                setPreviewFile(null);
+                            }}
                             className={`w-full text-left p-4 pr-3 border-b border-gray-50 hover:bg-orange-50 transition-all group relative cursor-pointer ${selectedItemId === item.id
                                 ? 'bg-orange-50 border-l-4 border-l-orange-500'
                                 : 'border-l-4 border-l-transparent'
