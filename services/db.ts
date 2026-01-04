@@ -26,7 +26,7 @@ interface ProductDB extends DBSchema {
 }
 
 const DB_NAME = 'ProductManagerDB';
-const DB_VERSION = 6;
+const DB_VERSION = 7;
 
 let dbPromise: Promise<IDBPDatabase<ProductDB>>;
 
@@ -34,29 +34,30 @@ export const initDB = () => {
     if (!dbPromise) {
         dbPromise = openDB<ProductDB>(DB_NAME, DB_VERSION, {
             upgrade(db, oldVersion, newVersion, transaction) {
-                if (oldVersion < 1) {
+                // Ensure 'files' store exists
+                if (!db.objectStoreNames.contains('files')) {
                     const fileStore = db.createObjectStore('files', { keyPath: 'id' });
                     fileStore.createIndex('by-library-item', 'libraryItemId');
                 }
-                if (oldVersion < 3) {
-                    if (!db.objectStoreNames.contains('library')) {
-                        db.createObjectStore('library', { keyPath: 'id' });
-                    }
+
+                // Ensure 'library' store exists
+                if (!db.objectStoreNames.contains('library')) {
+                    db.createObjectStore('library', { keyPath: 'id' });
                 }
-                if (oldVersion < 4) {
-                    if (!db.objectStoreNames.contains('templates')) {
-                        db.createObjectStore('templates', { keyPath: 'id' });
-                    }
+
+                // Ensure 'templates' store exists
+                if (!db.objectStoreNames.contains('templates')) {
+                    db.createObjectStore('templates', { keyPath: 'id' });
                 }
-                if (oldVersion < 5) {
-                    if (!db.objectStoreNames.contains('prefs')) {
-                        db.createObjectStore('prefs'); // No keyPath, we provide keys manually
-                    }
+
+                // Ensure 'prefs' store exists
+                if (!db.objectStoreNames.contains('prefs')) {
+                    db.createObjectStore('prefs');
                 }
-                if (oldVersion < 6) {
-                    if (!db.objectStoreNames.contains('datasets')) {
-                        db.createObjectStore('datasets', { keyPath: 'id' });
-                    }
+
+                // Ensure 'datasets' store exists
+                if (!db.objectStoreNames.contains('datasets')) {
+                    db.createObjectStore('datasets', { keyPath: 'id' });
                 }
             },
         });

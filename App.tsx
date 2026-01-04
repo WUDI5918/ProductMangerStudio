@@ -185,9 +185,14 @@ const AppContent: React.FC = () => {
       customComponents: [...(item.customComponents || []), ...globalComponents]
     };
 
-    await dbService.addLibraryItem(newItem);
-    setLibrary(prev => [...prev, newItem].sort((a, b) => panelOrder.indexOf(a.panelType) - panelOrder.indexOf(b.panelType)));
-    addToast(`${newItem.generatedName} 已成功添加到库中!`, 'success');
+    try {
+      await dbService.addLibraryItem(newItem);
+      setLibrary(prev => [...prev, newItem].sort((a, b) => panelOrder.indexOf(a.panelType) - panelOrder.indexOf(b.panelType)));
+      addToast(`${newItem.generatedName} 已成功添加到库中!`, 'success');
+    } catch (error) {
+      console.error('Failed to add to library:', error);
+      addToast('添加失败，请检查数据库连接。', 'error');
+    }
   }, [library, templates, addToast]);
 
   const addMultipleToLibrary = useCallback(async (items: Omit<LibraryItem, 'id'>[]) => {
@@ -221,9 +226,14 @@ const AppContent: React.FC = () => {
   }, [library, templates, addToast]);
 
   const deleteFromLibrary = useCallback(async (id: string) => {
-    await dbService.deleteLibraryItem(id);
-    setLibrary(library => library.filter(item => item.id !== id));
-    addToast('型号已从库中删除。', 'success');
+    try {
+      await dbService.deleteLibraryItem(id);
+      setLibrary(library => library.filter(item => item.id !== id));
+      addToast('型号已从库中删除。', 'success');
+    } catch (error) {
+      console.error('Failed to delete from library:', error);
+      addToast('删除失败，请重试。', 'error');
+    }
   }, [addToast]);
 
   const updateLibraryItem = useCallback(async (updatedItem: LibraryItem, silent: boolean = false) => {
@@ -261,11 +271,16 @@ const AppContent: React.FC = () => {
       return;
     }
 
-    await dbService.addDataset({
-      ...item,
-      createdAt: new Date().toISOString()
-    });
-    addToast(`${item.generatedName} 已添加到数据中心!`, 'success');
+    try {
+      await dbService.addDataset({
+        ...item,
+        createdAt: new Date().toISOString()
+      });
+      addToast(`${item.generatedName} 已添加到数据中心!`, 'success');
+    } catch (error) {
+      console.error('Failed to add to data center:', error);
+      addToast('同步失败，请检查数据库。', 'error');
+    }
   }, [addToast]);
 
   const handleNavClick = (view: 'naming' | 'library' | 'datacenter') => {
