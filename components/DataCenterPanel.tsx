@@ -1,7 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useData } from '../context/DataContext.tsx';
 import { useLibrary } from '../context/LibraryContext.tsx';
-import { LibraryItem, ProductFile, FileCategory, CustomComponent, CustomComponentField } from '../types.ts';
+import { LibraryItem, ProductFile, FileCategory, CustomComponent, CustomComponentField, Asset, AssetCategory } from '../types.ts';
 import { FileText, Image, Box, Paperclip, Upload, Trash2, Eye, Search, Edit2, Check, ExternalLink, Table2, ChevronDown, ChevronRight, Cpu, Plus, X, Settings, GripVertical, LayoutList, LayoutGrid, Columns3, ArrowUp, ArrowDown, Image as ImageIcon, Save, Star, Library, Bookmark, Printer, Zap, Activity, Layers, Aperture, Command, Database, Server, HardDrive, Shield, Terminal, Cable, Plug, Ruler, Scale, FlaskConical, Gem, Wrench, Hammer, Thermometer, Droplets, Download, Sparkles, Loader2 } from 'lucide-react';
 import ThreeDViewer from './ThreeDViewer.tsx';
 import { DatabaseIcon } from './Icons.tsx';
@@ -12,6 +12,8 @@ import getCroppedImg from '../utils/cropImage';
 import { useReactToPrint } from 'react-to-print';
 import html2pdf from 'html2pdf.js';
 import { dbService } from '../services/db';
+import * as assetService from '../services/assetService';
+import AssetPickerModal from './AssetPickerModal';
 import { extractProductDataFromText, generateProductDescription, isGeminiConfigured, getAIProviderName } from '../services/geminiService';
 import { extractTextFromPDF, isPDFFile } from '../utils/pdfParser';
 import { AISettingsModal, getAISettings } from './AISettingsModal';
@@ -187,6 +189,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
     });
     const [previewFile, setPreviewFile] = useState<ProductFile | null>(null);
     const [files, setFiles] = useState<ProductFile[]>([]);
+    const [showAssetPicker, setShowAssetPicker] = useState(false);
 
     // Editable fields state
     const [isEditing, setIsEditing] = useState(false);
@@ -500,19 +503,25 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
     // Fetch files when item selected
     React.useEffect(() => {
         if (selectedItemId) {
-            getFiles(selectedItemId).then(allFiles => {
-                setFiles(allFiles);
+            Promise.all([
+                getFiles(selectedItemId),
+                assetService.getProductAssetsWithURLs(selectedItemId)
+            ]).then(([legacyFiles, assets]) => {
+                const assetFiles = assets.map(a => ({
+                    id: a.linkId,
+                    name: a.name,
+                    category: (a.category || 'attachment') as FileCategory,
+                    url: a.url,
+                    format: a.format,
+                    size: a.size,
+                    uploadDate: new Date(a.createdAt).toISOString(),
+                    // Internal pointers
+                    isAsset: true,
+                    linkId: a.linkId,
+                    assetId: a.id
+                })) as unknown as ProductFile[];
 
-                // Resolution logic for Main Image:
-                // Prioritize 'selectedItem' which comes from datasets (Data Center) if available
-                // This ensures images persist even if deleted from Library
-
-                // Note: We use 'selectedItem' here, but since this effect depends on 'getFiles' async result,
-                // we might need to rely on the memoized 'selectedItem' which is available in render scope.
-                // However, inside this callback 'items' is used. Ideally we should wait for 'selectedItem' to be stable.
-
-                // Let's defer image resolution to a separate effect that watches 'selectedItem' and 'files'
-                // to avoid race conditions. This block purely fetches files.
+                setFiles([...legacyFiles, ...assetFiles]);
 
                 // Reset BOM data so it can be re-parsed for the new product
                 setBomData(null);
@@ -648,57 +657,75 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
         return files.filter(f => f.category === '2d' && ['png', 'jpg', 'jpeg', 'svg'].includes(f.format));
     }, [files]);
 
-    const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-        if (!selectedItemId || !e.target.files?.[0]) return;
-        const file = e.target.files[0];
+    const handleAssetSelect = async (asset: Asset) => {
+        if (!selectedItemId) return;
 
-        const reader = new FileReader();
-        reader.onload = async (event) => {
-            const result = event.target?.result as string;
-            const fileId = Date.now().toString();
-            const newFile: ProductFile = {
-                id: fileId,
-                name: file.name,
-                category: activeTab as FileCategory,
-                url: result,
-                format: file.name.split('.').pop()?.toLowerCase() || '',
-                size: file.size,
-                uploadDate: new Date().toISOString(),
-            };
+        try {
+            // Link the asset to the product with the current tab as category
+            await assetService.linkAssetToProduct(selectedItemId, asset.id, activeTab as AssetCategory);
 
-            setFiles(prev => [...prev, newFile]);
-            await addFile(selectedItemId, newFile);
+            // Refresh files list to show the new link
+            const [legacyFiles, assets] = await Promise.all([
+                getFiles(selectedItemId),
+                assetService.getProductAssetsWithURLs(selectedItemId)
+            ]);
+
+            const assetFiles = assets.map(a => ({
+                id: a.linkId,
+                name: a.name,
+                category: (a.category || 'attachment') as FileCategory,
+                url: a.url,
+                format: a.format,
+                size: a.size,
+                uploadDate: new Date(a.createdAt).toISOString(),
+                isAsset: true,
+                linkId: a.linkId,
+                assetId: a.id
+            })) as unknown as ProductFile[];
+
+            const allFiles = [...legacyFiles, ...assetFiles];
+            setFiles(allFiles);
 
             // If it's a 2D image and we don't have a main image yet, set it and persist
-            if (activeTab === '2d' && ['png', 'jpg', 'jpeg', 'svg'].includes(newFile.format) && !mainImageUrl) {
-                setMainImageUrl(result);
-                // Optimistic update for local datasets state
-                setDatasets(prev => {
-                    const index = prev.findIndex(d => d.id === selectedItemId);
-                    if (index >= 0) {
-                        const newDatasets = [...prev];
-                        newDatasets[index] = { ...newDatasets[index], coverImageId: newFile.id, coverImageData: undefined };
-                        return newDatasets;
-                    }
-                    return prev;
-                });
+            if (activeTab === '2d' && ['png', 'jpg', 'jpeg', 'svg'].includes(asset.format) && !mainImageUrl) {
+                const newLink = assetFiles.find(a => (a as any).assetId === asset.id);
+                if (newLink) {
+                    setMainImageUrl(newLink.url); // Use blob URL
 
-                if (selectedItem) {
-                    updateLibraryItem({ ...selectedItem, coverImageId: newFile.id, coverImageData: undefined }, true);
+                    // Optimistic update for local datasets state
+                    setDatasets(prev => {
+                        const index = prev.findIndex(d => d.id === selectedItemId);
+                        if (index >= 0) {
+                            const newDatasets = [...prev];
+                            newDatasets[index] = { ...newDatasets[index], coverImageId: newLink.id, coverImageData: undefined };
+                            return newDatasets;
+                        }
+                        return prev;
+                    });
+
+                    if (selectedItem) {
+                        updateLibraryItem({ ...selectedItem, coverImageId: newLink.id, coverImageData: undefined }, true);
+                    }
                 }
             }
-        };
-        reader.readAsDataURL(file);
-        e.target.value = '';
+        } catch (error) {
+            console.error('Failed to link asset:', error);
+            // Optionally show toast
+        }
     };
 
 
 
     const handleRemove = async (fileId: string) => {
         if (!selectedItemId) return;
-        const removedFile = files.find(f => f.id === fileId);
+        const removedFile = files.find(f => f.id === fileId) as any;
         setFiles(prev => prev.filter(f => f.id !== fileId));
-        await removeFile(selectedItemId, fileId);
+
+        if (removedFile?.isAsset && removedFile?.linkId) {
+            await assetService.unlinkAssetFromProduct(removedFile.linkId);
+        } else {
+            await removeFile(selectedItemId, fileId);
+        }
 
         // If we removed the linked cover image, clear it or pick another one
         if (selectedItem && (selectedItem.coverImageId === fileId || removedFile?.url === mainImageUrl)) {
@@ -1038,21 +1065,13 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                             {!activeTab.startsWith('comp_') && (
                                 <div className="mb-6 flex justify-between items-center">
                                     <h3 className="text-lg font-semibold text-gray-800">{dynamicTabs.find(t => t.id === activeTab)?.label}列表</h3>
-                                    <label className="flex items-center gap-2 px-4 py-2 bg-orange-500 text-white rounded-md hover:bg-orange-600 cursor-pointer transition-colors shadow-sm">
-                                        <Upload className="h-4 w-4" />
-                                        <span>上传文件</span>
-                                        <input
-                                            type="file"
-                                            className="hidden"
-                                            onChange={handleFileUpload}
-                                            accept={(() => {
-                                                if (activeTab === '3d') return '.glb,.gltf,.stp,.step';
-                                                if (activeTab === '2d') return '.png,.jpg,.svg,.dwg,.dxf,.pdf';
-                                                if (activeTab === 'bom') return '.xlsx,.xls,.csv';
-                                                return '*';
-                                            })()}
-                                        />
-                                    </label>
+                                    <button
+                                        onClick={() => setShowAssetPicker(true)}
+                                        className="flex items-center gap-2 px-4 py-2 bg-orange-500 text-white rounded-md hover:bg-orange-600 cursor-pointer transition-colors shadow-sm"
+                                    >
+                                        <Plus className="h-4 w-4" />
+                                        <span>从库中选择</span>
+                                    </button>
                                 </div>
                             )}
 
@@ -1271,6 +1290,13 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                     )}
                                 </>
                             )}
+
+                            {/* Asset Picker Modal */}
+                            <AssetPickerModal
+                                isOpen={showAssetPicker}
+                                onClose={() => setShowAssetPicker(false)}
+                                onSelect={handleAssetSelect}
+                            />
 
                             {/* Preview Modal */}
                             {previewFile && (

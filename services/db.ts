@@ -1,5 +1,5 @@
 import { openDB, DBSchema, IDBPDatabase } from 'idb';
-import { ProductFile, LibraryItem, CustomComponentTemplate } from '../types';
+import { ProductFile, LibraryItem, CustomComponentTemplate, AssetFolder, Asset, ProductAssetLink } from '../types';
 
 interface ProductDB extends DBSchema {
     files: {
@@ -23,10 +23,26 @@ interface ProductDB extends DBSchema {
         key: string;
         value: LibraryItem & { createdAt: string };
     };
+    // ===== Asset Library Tables =====
+    asset_folders: {
+        key: string;
+        value: AssetFolder;
+        indexes: { 'by-parent': string | null; 'by-name': string };
+    };
+    assets: {
+        key: string;
+        value: Asset & { blob: Blob };
+        indexes: { 'by-folder': string | null; 'by-category': string; 'by-name': string };
+    };
+    product_asset_links: {
+        key: string;
+        value: ProductAssetLink;
+        indexes: { 'by-product': string; 'by-asset': string };
+    };
 }
 
 const DB_NAME = 'ProductManagerDB';
-const DB_VERSION = 7;
+const DB_VERSION = 8; // Upgraded for Asset Library
 
 let dbPromise: Promise<IDBPDatabase<ProductDB>>;
 
@@ -59,11 +75,35 @@ export const initDB = () => {
                 if (!db.objectStoreNames.contains('datasets')) {
                     db.createObjectStore('datasets', { keyPath: 'id' });
                 }
+
+                // ===== Asset Library Stores =====
+                // Asset Folders
+                if (!db.objectStoreNames.contains('asset_folders')) {
+                    const folderStore = db.createObjectStore('asset_folders', { keyPath: 'id' });
+                    folderStore.createIndex('by-parent', 'parentId');
+                    folderStore.createIndex('by-name', 'name');
+                }
+
+                // Assets
+                if (!db.objectStoreNames.contains('assets')) {
+                    const assetStore = db.createObjectStore('assets', { keyPath: 'id' });
+                    assetStore.createIndex('by-folder', 'folderId');
+                    assetStore.createIndex('by-category', 'category');
+                    assetStore.createIndex('by-name', 'name');
+                }
+
+                // Product-Asset Links
+                if (!db.objectStoreNames.contains('product_asset_links')) {
+                    const linkStore = db.createObjectStore('product_asset_links', { keyPath: 'id' });
+                    linkStore.createIndex('by-product', 'productId');
+                    linkStore.createIndex('by-asset', 'assetId');
+                }
             },
         });
     }
     return dbPromise;
 };
+
 
 // Helper: Convert DataURL to Blob
 const dataURLToBlob = (dataURL: string): Blob => {

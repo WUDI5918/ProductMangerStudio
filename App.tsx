@@ -17,9 +17,10 @@ import LibraryPanel from './components/LibraryPanel.tsx';
 import { LibraryContext } from './context/LibraryContext.tsx';
 import { PermissionProvider, usePermission } from './context/PermissionContext.tsx';
 import PermissionModal from './components/PermissionModal.tsx';
-import { NamingIcon, LibraryIcon, LogoIcon, LockClosedIcon, LockOpenIcon, ChevronDownIcon, DatabaseIcon } from './components/Icons.tsx';
+import { NamingIcon, LibraryIcon, LogoIcon, LockClosedIcon, LockOpenIcon, ChevronDownIcon, DatabaseIcon, FolderIcon } from './components/Icons.tsx';
 import { ToastProvider, useToast } from './context/ToastContext.tsx';
 import DataCenterPanel from './components/DataCenterPanel.tsx';
+import AssetLibraryPanel from './components/AssetLibraryPanel.tsx';
 import { DataProvider } from './context/DataContext.tsx';
 import { dbService } from './services/db.ts';
 
@@ -40,7 +41,7 @@ const panelOrder = [
 ];
 
 const AppContent: React.FC = () => {
-  const [activeView, setActiveView] = useState<'naming' | 'library' | 'datacenter'>(() => {
+  const [activeView, setActiveView] = useState<'naming' | 'library' | 'datacenter' | 'asset-library'>(() => {
     return (localStorage.getItem('app_activeView') as any) || 'naming';
   });
   const [activePanel, setActivePanel] = useState<PanelType>(() => {
@@ -283,7 +284,7 @@ const AppContent: React.FC = () => {
     }
   }, [addToast]);
 
-  const handleNavClick = (view: 'naming' | 'library' | 'datacenter') => {
+  const handleNavClick = (view: 'naming' | 'library' | 'datacenter' | 'asset-library') => {
     setActiveView(view);
     if (view === 'naming') {
       setInitialState(null); // Reset initial state when switching to naming view
@@ -376,7 +377,7 @@ const AppContent: React.FC = () => {
               <h1 className="text-xl font-bold text-gray-800">产品管理中心</h1>
             </div>
             <nav className="flex items-center gap-2">
-              {(['naming', 'library', 'datacenter'] as const).map(view => (
+              {(['naming', 'library', 'datacenter', 'asset-library'] as const).map(view => (
                 <button
                   key={view}
                   onClick={() => handleNavClick(view)}
@@ -385,8 +386,8 @@ const AppContent: React.FC = () => {
                     : 'text-gray-600 hover:bg-gray-200'
                     }`}
                 >
-                  {view === 'naming' ? <NamingIcon /> : view === 'library' ? <LibraryIcon /> : <DatabaseIcon />}
-                  {view === 'naming' ? '产品命名' : view === 'library' ? '产品型号库' : '数据中心'}
+                  {view === 'naming' ? <NamingIcon /> : view === 'library' ? <LibraryIcon /> : view === 'asset-library' ? <FolderIcon /> : <DatabaseIcon />}
+                  {view === 'naming' ? '产品命名' : view === 'library' ? '产品型号库' : view === 'asset-library' ? '资产库' : '数据中心'}
                 </button>
               ))}
 
@@ -466,11 +467,13 @@ const AppContent: React.FC = () => {
             )}
 
             {/* Main Content */}
-            <main className={`flex-grow ${activeView === 'datacenter' ? 'w-full overflow-hidden' : `overflow-y-auto ${activeView === 'library' ? 'w-full p-8' : 'p-8'}`}`}>
+            <main className={`flex-grow ${activeView === 'datacenter' || activeView === 'asset-library' ? 'w-full overflow-hidden' : `overflow-y-auto ${activeView === 'library' ? 'w-full p-8' : 'p-8'}`}`}>
               {activeView === 'naming' ? (
                 renderPanel()
               ) : activeView === 'library' ? (
                 <LibraryPanel items={library} onView={handleViewItem} setLibrary={setLibrary} onAddToDataCenter={handleAddToDataCenter} />
+              ) : activeView === 'asset-library' ? (
+                <AssetLibraryPanel />
               ) : (
                 <DataCenterPanel items={library} />
               )}
