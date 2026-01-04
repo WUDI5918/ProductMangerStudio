@@ -236,7 +236,7 @@ const LibraryPanel: React.FC<LibraryPanelProps> = ({ items, onView, setLibrary, 
             </thead>
             <tbody>
               {items.map((item, index) => (
-                <tr key={item.id} className="bg-white border-b hover:bg-gray-50 cursor-pointer" onClick={() => onView(item)}>
+                <tr key={item.id} className="bg-white border-b hover:bg-gray-50">
                   <td className="px-6 py-4 font-medium text-gray-900">{index + 1}</td>
                   <td className="px-6 py-4 font-mono">{item.generatedName}</td>
                   <td className="px-6 py-4">{item.productName}</td>
