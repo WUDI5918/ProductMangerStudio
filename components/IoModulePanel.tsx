@@ -71,7 +71,7 @@ const IoModulePanel: React.FC<{ initialState?: any }> = ({ initialState }) => {
       const [tplId, fId] = fieldId.split(':');
       const tpl = templates.find(t => t.id === tplId);
       const field = tpl?.fields.find(f => f.id === fId);
-      return field ? `_${field.value}` : '';
+      return field ? `_${field.values[0] ?? ''}` : '';
     }).join('');
 
     name += customSuffix;
@@ -183,7 +183,7 @@ const IoModulePanel: React.FC<{ initialState?: any }> = ({ initialState }) => {
                             }}
                           />
                           <span className="text-[10px] font-black uppercase tracking-tight">{field.key}:</span>
-                          <span className={`${selectedCustomFields.includes(`${tpl.id}:${field.id}`) ? 'text-white' : 'text-gray-900'} text-xs font-bold`}>{field.value}</span>
+                          <span className={`${selectedCustomFields.includes(`${tpl.id}:${field.id}`) ? 'text-white' : 'text-gray-900'} text-xs font-bold`}>{field.values[0]}</span>
                         </label>
                       ))}
                     </div>
