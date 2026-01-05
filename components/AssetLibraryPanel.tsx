@@ -488,7 +488,7 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
             if (newSelected.has(id)) newSelected.delete(id);
             else newSelected.add(id);
         } else if (e.shiftKey && selectedIds.size > 0) {
-            // Basic range selection (could be improved)
+            // Basic range selection
             const allItems = [...assets.map(a => a.id)];
             const lastSelected = Array.from(selectedIds).pop()!;
             const start = allItems.indexOf(lastSelected);
@@ -496,7 +496,39 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
             const range = allItems.slice(Math.min(start, end), Math.max(start, end) + 1);
             range.forEach(itemId => newSelected.add(itemId));
         } else {
-            newSelected.clear();
+            // Click on row body (not checkbox) -> Do nothing for selection to prevent accidental reset.
+            // Selection is now handled primarily by checkboxes or specific intent.
+            // If we really want "click row to select exclusively", we could keep this. 
+            // But user asked to "only select on first column". 
+            // So here we act as "Preview" or "Focus".
+            // We can just return logic here or select single item if that's desired behavior?
+            // User said: "Click other columns do not select".
+            // So we actually REMOVE the default selection logic from here if it was triggered by row click.
+            // BUT wait, this function is bound to `onClick` on the row in Grid View?
+            // In List View we removed onClick from row.
+            // In Grid View we still have it on the card.
+            // Let's support default single select on Grid Card click, but maybe user wants same behavior there?
+            // User specifically said "Only first column optional".
+            // For Grid, the whole card is the "row". So usually clicking card selects it.
+            // Let's keep typical Grid behavior (Select) but for List view this function is simply not called by row click anymore.
+        }
+        // setSelectedIds(newSelected); // Moved logic to handleToggleSelection for List View
+    };
+
+    const handleSelectAll = () => {
+        if (selectedIds.size === assets.length && assets.length > 0) {
+            setSelectedIds(new Set());
+        } else {
+            setSelectedIds(new Set(assets.map(a => a.id)));
+        }
+    };
+
+    const handleToggleSelection = (e: React.MouseEvent, id: string) => {
+        e.stopPropagation();
+        const newSelected = new Set(selectedIds);
+        if (newSelected.has(id)) {
+            newSelected.delete(id);
+        } else {
             newSelected.add(id);
         }
         setSelectedIds(newSelected);
@@ -792,13 +824,26 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                             <div className="w-px h-6 bg-gray-200" />
 
                             {selectedIds.size > 0 ? (
-                                <button
-                                    onClick={handleBatchDelete}
-                                    className="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 rounded-lg text-sm font-semibold transition-colors shadow-sm"
-                                >
-                                    <Trash2 size={16} />
-                                    <span>删除 ({selectedIds.size})</span>
-                                </button>
+                                <>
+                                    <button
+                                        onClick={handleSelectAll}
+                                        className="hidden md:flex items-center gap-2 px-3 py-2 text-gray-600 hover:text-blue-600 hover:bg-gray-100 rounded-lg text-sm font-medium transition-colors"
+                                        title={selectedIds.size === assets.length ? '取消全选' : '全选'}
+                                    >
+                                        <div className={`w-4 h-4 rounded border flex items-center justify-center ${selectedIds.size === assets.length ? 'bg-blue-600 border-blue-600' : 'border-gray-400'}`}>
+                                            {selectedIds.size === assets.length && <Check size={10} className="text-white" />}
+                                            {selectedIds.size > 0 && selectedIds.size < assets.length && <div className="w-2 h-0.5 bg-blue-600" />}
+                                        </div>
+                                        <span className="hidden lg:inline">全选</span>
+                                    </button>
+                                    <button
+                                        onClick={handleBatchDelete}
+                                        className="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 rounded-lg text-sm font-semibold transition-colors shadow-sm"
+                                    >
+                                        <Trash2 size={16} />
+                                        <span>删除 ({selectedIds.size})</span>
+                                    </button>
+                                </>
                             ) : (
                                 <div className="flex gap-2">
                                     <div className="relative">
@@ -898,9 +943,12 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                                                     }
                                                 }}
                                             >
-                                                {/* Checkbox Overlay (Visible on Hover or Selected) */}
-                                                <div className={`absolute top-2 left-2 z-10 transition-opacity duration-200 ${selectedIds.has(asset.id) ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}>
-                                                    <div className={`w-5 h-5 rounded border flex items-center justify-center ${selectedIds.has(asset.id) ? 'bg-blue-500 border-blue-500' : 'bg-white border-gray-300'}`}>
+                                                {/* Checkbox Overlay (Visible on Hover or Selected) - Expanded Hit Area */}
+                                                <div
+                                                    className={`absolute top-0 left-0 p-4 z-10 transition-opacity duration-200 cursor-pointer ${selectedIds.has(asset.id) ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
+                                                    onClick={(e) => handleToggleSelection(e, asset.id)}
+                                                >
+                                                    <div className={`w-5 h-5 rounded border flex items-center justify-center hover:scale-110 transition-transform shadow-sm ${selectedIds.has(asset.id) ? 'bg-blue-500 border-blue-500' : 'bg-white border-gray-300'}`}>
                                                         {selectedIds.has(asset.id) && <Check size={12} className="text-white" />}
                                                     </div>
                                                 </div>
@@ -964,8 +1012,11 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                                         <table className="w-full text-sm text-left">
                                             <thead className="bg-gray-50 text-gray-500 font-medium border-b border-gray-200">
                                                 <tr>
-                                                    <th className="px-5 py-3 w-10">
-                                                        {/* Optional Select All Header could go here */}
+                                                    <th className="px-5 py-3 w-10 text-center cursor-pointer group" onClick={handleSelectAll}>
+                                                        <div className={`w-4 h-4 rounded border flex items-center justify-center mx-auto transition-colors ${selectedIds.size > 0 && selectedIds.size === assets.length ? 'bg-blue-600 border-blue-600' : 'border-gray-300 bg-white group-hover:border-blue-400'}`}>
+                                                            {selectedIds.size > 0 && selectedIds.size === assets.length && <Check size={10} className="text-white" />}
+                                                            {selectedIds.size > 0 && selectedIds.size < assets.length && <div className="w-2 h-0.5 bg-blue-500" />}
+                                                        </div>
                                                     </th>
                                                     <th className="px-5 py-3 font-semibold text-xs uppercase tracking-wider">名称</th>
                                                     <th className="px-5 py-3 font-semibold text-xs uppercase tracking-wider w-24">格式</th>
@@ -979,10 +1030,9 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                                                     <tr
                                                         key={asset.id}
                                                         className={`group cursor-pointer transition-colors ${selectedIds.has(asset.id)
-                                                                ? 'bg-blue-50/60'
-                                                                : 'hover:bg-gray-50'
+                                                            ? 'bg-blue-50/60'
+                                                            : 'hover:bg-gray-50'
                                                             }`}
-                                                        onClick={(e) => handleItemClick(e, asset.id)}
                                                         onContextMenu={(e) => handleContextMenu(e, asset.id)}
                                                         onDoubleClick={() => {
                                                             if (pickerMode && onAssetSelect) {
@@ -992,8 +1042,13 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                                                             }
                                                         }}
                                                     >
-                                                        <td className="px-5 py-3 text-center">
-                                                            <div className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${selectedIds.has(asset.id) ? 'bg-blue-500 border-blue-500' : 'border-gray-300 bg-white group-hover:border-blue-300'}`}>
+                                                        <td
+                                                            className="px-5 py-3 text-center cursor-pointer"
+                                                            onClick={(e) => handleToggleSelection(e, asset.id)}
+                                                        >
+                                                            <div
+                                                                className={`w-4 h-4 rounded border flex items-center justify-center transition-all mx-auto hover:border-blue-400 ${selectedIds.has(asset.id) ? 'bg-blue-500 border-blue-500' : 'border-gray-300 bg-white group-hover:border-blue-300'}`}
+                                                            >
                                                                 {selectedIds.has(asset.id) && <Check size={10} className="text-white" />}
                                                             </div>
                                                         </td>
