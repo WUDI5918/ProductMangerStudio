@@ -2,7 +2,8 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
     Folder, FileText, Grid, List as ListIcon,
     Search, Plus, ChevronRight,
-    Trash2, Edit2, Check, X, Upload, FolderPlus, Loader2, Eye, Download
+    Trash2, Edit2, Check, X, Upload, FolderPlus, Loader2, Eye, Download,
+    Clock, Star, Image as ImageIcon, Box, HardDrive, Filter
 } from 'lucide-react';
 import * as assetService from '../services/assetService';
 import { Asset, AssetFolder } from '../types';
@@ -56,6 +57,10 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
     const [previewAsset, setPreviewAsset] = useState<Asset | null>(null);
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
+    // Sidebar Active Section State: 'all' | 'recent' | 'favorites' | 'images' | 'documents' | 'trash'
+    const [activeSection, setActiveSection] = useState<'all' | 'recent' | 'images' | 'documents' | 'trash'>('all');
+
+
     // Folder input ref for directory upload
     const folderInputRef = useRef<HTMLInputElement>(null);
 
@@ -70,7 +75,7 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
     // Load assets when folder changes
     useEffect(() => {
         loadAssets();
-    }, [currentFolderId, searchQuery]);
+    }, [currentFolderId, searchQuery, activeSection]);
 
     const loadFolders = async () => {
         try {
@@ -85,32 +90,43 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
     const loadAssets = async () => {
         setIsLoading(true);
         try {
-            let result: Asset[];
-            if (searchQuery) {
-                // Search within current folder context
-                const allResults = await assetService.searchAssets(searchQuery);
-                if (currentFolderId !== null) {
-                    // Filter to only show results from current folder and its subfolders
-                    const getFolderAndChildren = (folderId: string): string[] => {
-                        const children = folders.filter(f => f.parentId === folderId);
-                        return [folderId, ...children.flatMap(c => getFolderAndChildren(c.id))];
-                    };
-                    const validFolderIds = new Set(getFolderAndChildren(currentFolderId));
-                    result = allResults.filter(a => a.folderId !== null && validFolderIds.has(a.folderId));
+            let result: Asset[] = [];
+
+            if (activeSection === 'all') {
+                if (searchQuery) {
+                    const allResults = await assetService.searchAssets(searchQuery);
+                    if (currentFolderId !== null) {
+                        const getFolderAndChildren = (folderId: string): string[] => {
+                            const children = folders.filter(f => f.parentId === folderId);
+                            return [folderId, ...children.flatMap(c => getFolderAndChildren(c.id))];
+                        };
+                        const validFolderIds = new Set(getFolderAndChildren(currentFolderId));
+                        result = allResults.filter(a => a.folderId !== null && validFolderIds.has(a.folderId));
+                    } else {
+                        result = allResults;
+                    }
+                } else if (currentFolderId === null) {
+                    result = await assetService.getAllAssets();
                 } else {
-                    result = allResults;
+                    result = await assetService.getAssetsByFolder(currentFolderId);
                 }
-            } else if (currentFolderId === null) {
-                // "全部资产" - show ALL assets from all folders
-                result = await assetService.getAllAssets();
-            } else {
-                // Specific folder - show only assets in this folder
-                result = await assetService.getAssetsByFolder(currentFolderId);
+            } else if (activeSection === 'recent') {
+                const allAssets = await assetService.getAllAssets();
+                result = allAssets.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 50);
+            } else if (activeSection === 'images') {
+                const allAssets = await assetService.getAllAssets();
+                result = allAssets.filter(a => a.format?.match(/png|jpg|jpeg|gif|webp/i));
+            } else if (activeSection === 'documents') {
+                const allAssets = await assetService.getAllAssets();
+                result = allAssets.filter(a => a.format?.match(/pdf|doc|docx|txt|xls|xlsx|ppt|pptx/i));
+            } else if (activeSection === 'trash') {
+                result = [];
             }
+
             setAssets(result);
         } catch (error) {
             console.error('Failed to load assets:', error);
-            addToast('加载资产失败', 'error');
+            addToast('加载资源失败', 'error');
         } finally {
             setIsLoading(false);
         }
@@ -752,16 +768,73 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                         </div>
                     )}
 
-                    <div className="flex-1 space-y-1">
-                        <div
-                            className={`flex items-center gap-2 p-2.5 rounded-lg cursor-pointer transition-colors ${currentFolderId === null ? 'bg-blue-50 text-blue-600' : 'hover:bg-gray-100 text-gray-700'}`}
-                            onClick={() => setCurrentFolderId(null)}
-                        >
-                            <Grid size={18} />
-                            <span className="text-sm font-bold">全部资产</span>
+                    <div className="flex-1 space-y-6">
+                        {/* Quick Access Section */}
+                        <div className="space-y-1">
+                            <h4 className="px-3 text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">快速访问</h4>
+                            <div
+                                className={`flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer transition-colors ${activeSection === 'recent' ? 'bg-blue-50 text-blue-600' : 'hover:bg-gray-100 text-gray-700'}`}
+                                onClick={() => { setActiveSection('recent'); setCurrentFolderId(null); }}
+                            >
+                                <Clock size={18} />
+                                <span className="text-sm font-medium">最近添加</span>
+                            </div>
+                            <div
+                                className={`flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer transition-colors ${activeSection === 'images' ? 'bg-blue-50 text-blue-600' : 'hover:bg-gray-100 text-gray-700'}`}
+                                onClick={() => { setActiveSection('images'); setCurrentFolderId(null); }}
+                            >
+                                <ImageIcon size={18} />
+                                <span className="text-sm font-medium">图片</span>
+                            </div>
+                            <div
+                                className={`flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer transition-colors ${activeSection === 'documents' ? 'bg-blue-50 text-blue-600' : 'hover:bg-gray-100 text-gray-700'}`}
+                                onClick={() => { setActiveSection('documents'); setCurrentFolderId(null); }}
+                            >
+                                <FileText size={18} />
+                                <span className="text-sm font-medium">文档</span>
+                            </div>
+                            <div
+                                className={`flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer transition-colors ${activeSection === 'trash' ? 'bg-blue-50 text-blue-600' : 'hover:bg-gray-100 text-gray-700'}`}
+                                onClick={() => { setActiveSection('trash'); setCurrentFolderId(null); }}
+                            >
+                                <Trash2 size={18} />
+                                <span className="text-sm font-medium">回收站</span>
+                            </div>
                         </div>
-                        <div className="pt-2 border-t border-gray-100 mt-2">
-                            {renderFolderTree()}
+
+                        {/* Folders Section */}
+                        <div className="space-y-1">
+                            <h4 className="px-3 text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 flex items-center justify-between">
+                                <span>文件夹</span>
+                            </h4>
+                            <div
+                                className={`flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer transition-colors ${activeSection === 'all' && currentFolderId === null ? 'bg-blue-50 text-blue-600' : 'hover:bg-gray-100 text-gray-700'}`}
+                                onClick={() => { setActiveSection('all'); setCurrentFolderId(null); }}
+                            >
+                                <Grid size={18} />
+                                <span className="text-sm font-medium flex-1">全部资产</span>
+                                <span className="text-xs bg-gray-100 text-gray-500 px-2 py-0.5 rounded-full">{assets.length > 0 && activeSection === 'all' && currentFolderId === null ? assets.length : ''}</span>
+                            </div>
+                            <div className="pt-1">
+                                {renderFolderTree()}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Storage Widget Footer */}
+                    <div className="mt-6 pt-6 border-t border-gray-100">
+                        <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                            <div className="flex items-center gap-2 mb-3 text-gray-700">
+                                <HardDrive size={18} className="text-blue-500" />
+                                <span className="text-sm font-bold">存储空间</span>
+                            </div>
+                            <div className="w-full bg-gray-200 rounded-full h-2 mb-2">
+                                <div className="bg-blue-500 h-2 rounded-full w-[65%]" style={{ width: '35%' }}></div>
+                            </div>
+                            <div className="flex justify-between text-xs text-gray-500 font-mono">
+                                <span>1.2 GB</span>
+                                <span>5.0 GB</span>
+                            </div>
                         </div>
                     </div>
                 </div>
