@@ -3,44 +3,39 @@ import { AssetFolder, Asset, ProductAssetLink, AssetCategory } from '../types';
 
 // ================== Helper Functions ==================
 
-/** Convert DataURL to Blob */
-const dataURLToBlob = (dataURL: string): Blob => {
-    const arr = dataURL.split(',');
-    const mime = arr[0].match(/:(.*?);/)?.[1] || '';
-    const bstr = atob(arr[1]);
-    let n = bstr.length;
-    const u8arr = new Uint8Array(n);
-    while (n--) {
-        u8arr[n] = bstr.charCodeAt(n);
+/** Fallback for crypto.randomUUID() */
+const generateUUID = () => {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+        return crypto.randomUUID();
     }
-    return new Blob([u8arr], { type: mime });
-};
-
-/** Convert File to DataURL */
-const fileToDataURL = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result as string);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+        const r = Math.random() * 16 | 0;
+        const v = c === 'x' ? r : (r & 0x3 | 0x8);
+        return v.toString(16);
     });
 };
 
 // ================== Folder Operations ==================
 
-/**
- * Create a new folder
- */
-export async function createFolder(name: string, parentId: string | null = null): Promise<AssetFolder> {
+export async function getOrCreateFolder(name: string, parentId: string | null = null): Promise<AssetFolder> {
     const db = await initDB();
+    const existing = await db.getAllFromIndex('asset_folders', 'by-parent', parentId);
+    const found = existing.find(f => f.name === name);
+    if (found) return found;
+
+    const id = generateUUID();
     const folder: AssetFolder = {
-        id: `folder_${Date.now()}`,
+        id,
         name,
         parentId,
         createdAt: Date.now(),
     };
     await db.add('asset_folders', folder);
     return folder;
+}
+
+export async function createFolder(name: string, parentId: string | null = null): Promise<AssetFolder> {
+    return getOrCreateFolder(name, parentId);
 }
 
 /**
@@ -135,19 +130,17 @@ export async function moveFolder(folderId: string, newParentId: string | null): 
 export async function uploadAsset(
     file: File,
     folderId: string | null,
-    category: AssetCategory,
+    category?: AssetCategory,
     metadata?: Partial<Asset>
 ): Promise<Asset> {
     const db = await initDB();
 
-    const dataURL = await fileToDataURL(file);
-    const blob = dataURLToBlob(dataURL);
-
+    const assetId = generateUUID();
     const asset: Asset = {
-        id: `asset_${Date.now()}`,
+        id: assetId,
         name: file.name,
         folderId,
-        category,
+        ...(category && { category }),
         format: file.name.split('.').pop()?.toLowerCase() || '',
         size: file.size,
         mimeType: file.type,
@@ -158,7 +151,7 @@ export async function uploadAsset(
 
     const assetToStore = {
         ...asset,
-        blob,
+        blob: file, // Store File directly (it's a Blob)
     };
 
     await db.add('assets', assetToStore);
@@ -231,9 +224,15 @@ export async function deleteAsset(id: string): Promise<void> {
 export async function getAssetsByFolder(folderId: string | null): Promise<Asset[]> {
     const db = await initDB();
 
-    // IndexedDB doesn't reliably query null index values, so we fetch all and filter
-    const allAssets = await db.getAll('assets');
-    const filtered = allAssets.filter(a => a.folderId === folderId);
+    let filtered;
+    if (folderId === null) {
+        // IndexedDB doesn't reliably query null index values, so we fetch all and filter
+        const allAssets = await db.getAll('assets');
+        filtered = allAssets.filter(a => a.folderId === null);
+    } else {
+        // Use index for non-null folder IDs
+        filtered = await db.getAllFromIndex('assets', 'by-folder', folderId);
+    }
 
     // Remove blob from returned data
     return filtered.map(({ blob, ...asset }) => asset);
@@ -293,16 +292,17 @@ export async function getAllAssets(): Promise<Asset[]> {
 export async function linkAssetToProduct(
     productId: string,
     assetId: string,
-    displayCategory: AssetCategory,
+    displayCategory?: AssetCategory,
     sortOrder?: number
 ): Promise<ProductAssetLink> {
     const db = await initDB();
 
+    const linkId = generateUUID();
     const link: ProductAssetLink = {
-        id: `link_${Date.now()}`,
+        id: linkId,
         productId,
         assetId,
-        displayCategory,
+        ...(displayCategory && { displayCategory }),
         linkedAt: Date.now(),
         sortOrder,
     };

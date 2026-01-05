@@ -95,7 +95,7 @@ export interface Asset {
   id: string;                    // Unique ID, e.g. "asset_1704355200000"
   name: string;                  // File name (with extension)
   folderId: string | null;       // Parent folder ID, null = root
-  category: AssetCategory;       // Asset type (manual/2d/3d/bom/attachment)
+  category?: AssetCategory;      // Optional: Asset type (manual/2d/3d/bom/attachment)
 
   // File data is stored separately in IndexedDB as Blob
   format: string;                // File extension (pdf, dwg, step, xlsx...)
@@ -118,7 +118,7 @@ export interface ProductAssetLink {
   id: string;                    // Link ID
   productId: string;             // Data Center product ID
   assetId: string;               // Asset library asset ID
-  displayCategory: AssetCategory;// Category to display in product (may differ from asset's category)
+  displayCategory?: AssetCategory;// Optional: Category to display in product
   linkedAt: number;              // Link timestamp
   sortOrder?: number;            // Display order
 }
