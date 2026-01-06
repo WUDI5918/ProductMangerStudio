@@ -457,3 +457,15 @@ export async function updateLinkSortOrder(linkId: string, sortOrder: number): Pr
     link.sortOrder = sortOrder;
     await db.put('product_asset_links', link);
 }
+
+/**
+ * Update link display category
+ */
+export async function updateLinkCategory(linkId: string, category: AssetCategory): Promise<void> {
+    const db = await initDB();
+    const link = await db.get('product_asset_links', linkId);
+    if (!link) throw new Error(`Link ${linkId} not found`);
+
+    link.displayCategory = category;
+    await db.put('product_asset_links', link);
+}

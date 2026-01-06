@@ -27,7 +27,7 @@ export interface LibraryItem {
   coverImageData?: string;
   imageObjectFit?: 'contain' | 'cover' | 'fill';
   customComponents?: CustomComponent[];
-  customFileTabs?: { id: string; label: string }[];
+  customFileTabs?: { id: string; label: string; icon?: string }[];
 }
 
 export interface CustomComponentField {

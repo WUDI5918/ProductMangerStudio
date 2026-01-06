@@ -3,6 +3,7 @@ import { X, Search, Package, Check, Loader2, FileText, Image, Box, Table2, Paper
 import { dbService } from '../services/db';
 import { LibraryItem, FileCategory } from '../types';
 import { useModalScrollLock } from '../hooks/useModalScrollLock';
+import { TabIconMap } from './IconRegistry';
 
 // File category tabs definition
 const FILE_TABS: { id: FileCategory; label: string; icon: React.ComponentType<{ className?: string; size?: number }> }[] = [
@@ -175,7 +176,7 @@ export default function ProductPickerModal({
                                     const customTabs = (selectedProduct?.customFileTabs || []).map(t => ({
                                         id: t.label as FileCategory,
                                         label: t.label,
-                                        icon: Folder
+                                        icon: t.icon ? (TabIconMap[t.icon] || Folder) : Folder
                                     }));
                                     const mergedTabs = [...FILE_TABS, ...customTabs];
 

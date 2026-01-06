@@ -160,6 +160,15 @@ export const dbService = {
         await db.delete('files', fileId);
     },
 
+    async updateFileCategory(fileId: string, newCategory: string): Promise<void> {
+        const db = await initDB();
+        const file = await db.get('files', fileId);
+        if (file) {
+            file.category = newCategory;
+            await db.put('files', file);
+        }
+    },
+
     // --- Library Items ---
     async getLibraryItems(): Promise<LibraryItem[]> {
         const db = await initDB();
