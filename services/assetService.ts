@@ -388,6 +388,21 @@ export async function getProductAssetsWithURLs(
 }
 
 /**
+ * Get usage counts for all assets (batch operation)
+ * Returns a map of assetId -> count
+ */
+export async function getAllAssetUsageCounts(): Promise<Map<string, number>> {
+    const db = await initDB();
+    const allLinks = await db.getAll('product_asset_links');
+
+    const counts = new Map<string, number>();
+    for (const link of allLinks) {
+        counts.set(link.assetId, (counts.get(link.assetId) || 0) + 1);
+    }
+    return counts;
+}
+
+/**
  * Get usage statistics for an asset
  * Returns list of products using this asset
  */

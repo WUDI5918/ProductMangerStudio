@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
     Folder, FileText, Grid, List as ListIcon,
     Search, Plus, ChevronRight,
     Trash2, Edit2, Check, X, Upload, FolderPlus, Loader2, Eye, Download,
-    Clock, Star, Image as ImageIcon, Box, HardDrive, Filter
+    Clock, Star, Image as ImageIcon, Box, HardDrive, Filter,
+    ArrowUpDown, ArrowUp, ArrowDown, ChevronDown, Link2
 } from 'lucide-react';
 import * as assetService from '../services/assetService';
 import { Asset, AssetFolder } from '../types';
@@ -11,6 +12,8 @@ import { useToast } from '../context/ToastContext';
 import DeleteConfirmationModal from './DeleteConfirmationModal';
 import AssetLibraryGridItem from './AssetLibraryGridItem';
 import AssetLibraryListItem from './AssetLibraryListItem';
+import AssetLibraryFolderItem from './AssetLibraryFolderItem';
+import ProductPickerModal from './ProductPickerModal';
 
 // Helper to format file size
 const formatSize = (bytes: number) => {
@@ -76,12 +79,27 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
     // Sidebar Active Section State: 'all' | 'recent' | 'favorites' | 'images' | 'documents' | 'trash'
     const [activeSection, setActiveSection] = useState<'all' | 'recent' | 'images' | 'documents' | 'trash'>('all');
 
+    // Sorting State
+    type SortField = 'name' | 'createdAt' | 'size' | 'format';
+    type SortDirection = 'asc' | 'desc';
+    const [sortField, setSortField] = useState<SortField>('createdAt');
+    const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
+    const [showSortDropdown, setShowSortDropdown] = useState(false);
+    const sortDropdownRef = useRef<HTMLDivElement>(null);
+
 
     // Folder input ref for directory upload
     const folderInputRef = useRef<HTMLInputElement>(null);
 
     // Delete asset confirmation state
     const [deleteAssetConfirm, setDeleteAssetConfirm] = useState<{ id: string; name: string; isBatch: boolean } | null>(null);
+
+    // Asset Usage Counts (for display badges)
+    const [assetUsageCounts, setAssetUsageCounts] = useState<Map<string, number>>(new Map());
+
+    // Product Picker Modal State (for linking assets to products)
+    const [showProductPicker, setShowProductPicker] = useState(false);
+    const [linkingAssetIds, setLinkingAssetIds] = useState<string[]>([]);
 
     // Initial Load
     useEffect(() => {
@@ -148,6 +166,40 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
         }
     };
 
+    // Load Asset Usage Counts (separate from assets for performance)
+    const loadUsageCounts = useCallback(async () => {
+        try {
+            const counts = await assetService.getAllAssetUsageCounts();
+            setAssetUsageCounts(counts);
+        } catch (error) {
+            console.error('Failed to load usage counts:', error);
+        }
+    }, []);
+
+    // Load usage counts on mount and when assets change
+    useEffect(() => {
+        loadUsageCounts();
+    }, [assets, loadUsageCounts]);
+
+    // Handle linking assets to a product
+    const handleLinkToProduct = useCallback(async (productId: string, productName: string) => {
+        if (linkingAssetIds.length === 0) return;
+
+        try {
+            for (const assetId of linkingAssetIds) {
+                await assetService.linkAssetToProduct(productId, assetId, 'attachment');
+            }
+            addToast(`已将 ${linkingAssetIds.length} 个资产关联到 "${productName}"`, 'success');
+            setShowProductPicker(false);
+            setLinkingAssetIds([]);
+            setSelectedIds(new Set());
+            loadUsageCounts(); // Refresh counts
+        } catch (error) {
+            console.error('Failed to link assets:', error);
+            addToast('关联失败', 'error');
+        }
+    }, [linkingAssetIds, addToast, loadUsageCounts]);
+
     // Folder Operations
     const handleCreateFolder = async () => {
         if (!newFolderName.trim()) return;
@@ -194,7 +246,7 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
         }
     };
 
-    const handleRenameFolder = async (folderId: string) => {
+    const handleRenameFolder = useCallback(async (folderId: string) => {
         if (!editingFolderName.trim()) {
             setEditingFolderId(null);
             return;
@@ -209,7 +261,31 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
             console.error('Failed to rename folder:', error);
             addToast('重命名失败', 'error');
         }
-    };
+    }, [editingFolderName, addToast]);
+
+    // Folder Item Handlers
+    const handleFolderSelect = useCallback((id: string) => {
+        setCurrentFolderId(id);
+    }, []);
+
+    const handleStartRename = useCallback((e: React.MouseEvent, folder: AssetFolder) => {
+        e.stopPropagation();
+        setEditingFolderId(folder.id);
+        setEditingFolderName(folder.name);
+    }, []);
+
+    const handleCancelRename = useCallback(() => {
+        setEditingFolderId(null);
+    }, []);
+
+    const handleRenameChange = useCallback((val: string) => {
+        setEditingFolderName(val);
+    }, []);
+
+    const handleDeleteFolderClick = useCallback((e: React.MouseEvent, id: string) => {
+        e.stopPropagation();
+        handleDeleteFolder(id);
+    }, [folders]); // handleDeleteFolder depends on folders to find name
 
     const handlePreviewAsset = useCallback(async (asset: Asset) => {
         try {
@@ -651,9 +727,8 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
         }
     };
 
-    // Navigation and Breadcrumb
-    const getBreadcrumbs = () => {
-        const crumbs = [];
+    const breadcrumbs = useMemo(() => {
+        const crumbs: AssetFolder[] = [];
         let curr = currentFolderId;
         while (curr) {
             const f = folders.find(fo => fo.id === curr);
@@ -665,7 +740,51 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
             }
         }
         return crumbs;
-    };
+    }, [currentFolderId, folders]);
+
+    // Sort Options Config
+    const sortOptions: { field: 'name' | 'createdAt' | 'size' | 'format'; label: string }[] = [
+        { field: 'name', label: '名称' },
+        { field: 'createdAt', label: '日期' },
+        { field: 'size', label: '大小' },
+        { field: 'format', label: '类型' },
+    ];
+
+    // Sorted Assets
+    const sortedAssets = useMemo(() => {
+        const sorted = [...assets].sort((a, b) => {
+            let comparison = 0;
+            switch (sortField) {
+                case 'name':
+                    comparison = a.name.localeCompare(b.name, 'zh-CN');
+                    break;
+                case 'createdAt':
+                    comparison = a.createdAt - b.createdAt;
+                    break;
+                case 'size':
+                    comparison = a.size - b.size;
+                    break;
+                case 'format':
+                    comparison = (a.format || '').localeCompare(b.format || '');
+                    break;
+            }
+            return sortDirection === 'asc' ? comparison : -comparison;
+        });
+        return sorted;
+    }, [assets, sortField, sortDirection]);
+
+    // Close sort dropdown on outside click
+    useEffect(() => {
+        const handleClickOutside = (e: MouseEvent) => {
+            if (sortDropdownRef.current && !sortDropdownRef.current.contains(e.target as Node)) {
+                setShowSortDropdown(false);
+            }
+        };
+        if (showSortDropdown) {
+            document.addEventListener('mousedown', handleClickOutside);
+        }
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [showSortDropdown]);
 
     // Render Folder Tree Item (Simple Recursive)
     const renderFolderTree = (parentId: string | null = null, depth = 0) => {
@@ -674,65 +793,22 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
         return (
             <div className="space-y-0.5">
                 {childFolders.map(folder => (
-                    <div key={folder.id}>
-                        <div
-                            className={`group flex items-center gap-2.5 px-3 py-2 rounded-lg cursor-pointer transition-all duration-200 ${currentFolderId === folder.id
-                                ? 'bg-blue-50 text-blue-700 font-medium'
-                                : 'hover:bg-gray-100 text-gray-600 hover:text-gray-900'
-                                }`}
-                            style={{ paddingLeft: `${depth * 16 + 12}px` }}
-                            onClick={() => setCurrentFolderId(folder.id)}
-                        >
-                            <Folder
-                                size={18}
-                                className={`shrink-0 transition-colors ${currentFolderId === folder.id ? "text-blue-500 fill-blue-500/20" : "text-gray-400 group-hover:text-gray-500"
-                                    }`}
-                            />
-
-                            {editingFolderId === folder.id ? (
-                                <input
-                                    autoFocus
-                                    type="text"
-                                    value={editingFolderName}
-                                    onChange={e => setEditingFolderName(e.target.value)}
-                                    onClick={e => e.stopPropagation()}
-                                    onKeyDown={e => {
-                                        if (e.key === 'Enter') handleRenameFolder(folder.id);
-                                        if (e.key === 'Escape') setEditingFolderId(null);
-                                    }}
-                                    onBlur={() => handleRenameFolder(folder.id)}
-                                    className="flex-1 min-w-0 text-sm bg-white border border-blue-500 rounded px-1.5 py-0.5 focus:outline-none shadow-sm"
-                                />
-                            ) : (
-                                <span className="text-sm truncate flex-1 leading-none pt-0.5">{folder.name}</span>
-                            )}
-
-                            <div className="hidden group-hover:flex items-center ml-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                <button
-                                    className="p-1 hover:bg-white rounded-md text-gray-400 hover:text-blue-600 transition-colors shadow-none hover:shadow-sm"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        setEditingFolderId(folder.id);
-                                        setEditingFolderName(folder.name);
-                                    }}
-                                    title="重命名"
-                                >
-                                    <Edit2 size={13} />
-                                </button>
-                                <button
-                                    className="p-1 hover:bg-white rounded-md text-gray-400 hover:text-red-600 transition-colors shadow-none hover:shadow-sm"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleDeleteFolder(folder.id);
-                                    }}
-                                    title="删除文件夹"
-                                >
-                                    <Trash2 size={13} />
-                                </button>
-                            </div>
-                        </div>
+                    <AssetLibraryFolderItem
+                        key={folder.id}
+                        folder={folder}
+                        depth={depth}
+                        isActive={currentFolderId === folder.id}
+                        isEditing={editingFolderId === folder.id}
+                        editingName={editingFolderName}
+                        onSelect={handleFolderSelect}
+                        onStartRename={handleStartRename}
+                        onDelete={handleDeleteFolderClick}
+                        onFinishRename={handleRenameFolder}
+                        onCancelRename={handleCancelRename}
+                        onRenameChange={handleRenameChange}
+                    >
                         {renderFolderTree(folder.id, depth + 1)}
-                    </div>
+                    </AssetLibraryFolderItem>
                 ))}
             </div>
         );
@@ -898,7 +974,7 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                                 >
                                     根目录
                                 </span>
-                                {getBreadcrumbs().map((folder, index, arr) => (
+                                {breadcrumbs.map((folder, index, arr) => (
                                     <React.Fragment key={folder.id}>
                                         <ChevronRight size={14} className="text-gray-300" />
                                         <span
@@ -932,6 +1008,70 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                                 </button>
                             </div>
 
+                            {/* Sort Dropdown */}
+                            <div ref={sortDropdownRef} className="relative">
+                                <button
+                                    onClick={() => setShowSortDropdown(!showSortDropdown)}
+                                    className="flex items-center gap-2 px-3 py-2 text-gray-600 hover:text-blue-600 hover:bg-gray-100 rounded-lg text-sm font-medium transition-colors"
+                                    title="排序"
+                                >
+                                    <ArrowUpDown size={16} />
+                                    <span className="hidden md:inline">
+                                        {sortOptions.find(o => o.field === sortField)?.label}
+                                    </span>
+                                    {sortDirection === 'asc' ? (
+                                        <ArrowUp size={14} className="text-blue-500" />
+                                    ) : (
+                                        <ArrowDown size={14} className="text-blue-500" />
+                                    )}
+                                    <ChevronDown size={14} className={`transition-transform ${showSortDropdown ? 'rotate-180' : ''}`} />
+                                </button>
+
+                                {showSortDropdown && (
+                                    <div className="absolute right-0 top-full mt-1 w-48 bg-white rounded-xl shadow-xl border border-gray-100 py-2 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
+                                        <div className="px-3 py-1.5 text-xs font-semibold text-gray-400 uppercase tracking-wider">排序方式</div>
+                                        {sortOptions.map(option => (
+                                            <button
+                                                key={option.field}
+                                                onClick={() => {
+                                                    if (sortField === option.field) {
+                                                        setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
+                                                    } else {
+                                                        setSortField(option.field);
+                                                        setSortDirection('asc');
+                                                    }
+                                                    setShowSortDropdown(false);
+                                                }}
+                                                className={`w-full flex items-center justify-between px-3 py-2 text-sm transition-colors ${sortField === option.field
+                                                    ? 'bg-blue-50 text-blue-700 font-medium'
+                                                    : 'text-gray-700 hover:bg-gray-50'
+                                                    }`}
+                                            >
+                                                <span>{option.label}</span>
+                                                {sortField === option.field && (
+                                                    <span className="flex items-center gap-1 text-xs text-blue-500">
+                                                        {sortDirection === 'asc' ? '升序' : '降序'}
+                                                        {sortDirection === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} />}
+                                                    </span>
+                                                )}
+                                            </button>
+                                        ))}
+                                        <div className="border-t border-gray-100 mt-2 pt-2 px-3">
+                                            <button
+                                                onClick={() => {
+                                                    setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc');
+                                                    setShowSortDropdown(false);
+                                                }}
+                                                className="w-full flex items-center justify-center gap-2 py-1.5 text-sm text-gray-600 hover:text-blue-600 rounded-md hover:bg-gray-50 transition-colors"
+                                            >
+                                                <ArrowUpDown size={14} />
+                                                <span>切换 {sortDirection === 'asc' ? '降序' : '升序'}</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
                             <div className="w-px h-6 bg-gray-200" />
 
                             {selectedIds.size > 0 ? (
@@ -947,6 +1087,19 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                                         </div>
                                         <span className="hidden lg:inline">全选</span>
                                     </button>
+                                    {/* Batch Link Button */}
+                                    {!pickerMode && (
+                                        <button
+                                            onClick={() => {
+                                                setLinkingAssetIds(Array.from(selectedIds));
+                                                setShowProductPicker(true);
+                                            }}
+                                            className="flex items-center gap-2 px-4 py-2 bg-green-50 text-green-600 hover:bg-green-100 border border-green-200 rounded-lg text-sm font-semibold transition-colors shadow-sm"
+                                        >
+                                            <Link2 size={16} />
+                                            <span>关联 ({selectedIds.size})</span>
+                                        </button>
+                                    )}
                                     <button
                                         onClick={handleBatchDelete}
                                         className="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 rounded-lg text-sm font-semibold transition-colors shadow-sm"
@@ -1037,11 +1190,12 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                             <div className="h-full">
                                 {viewMode === 'grid' ? (
                                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5 content-start pb-10">
-                                        {assets.map(asset => (
+                                        {sortedAssets.map(asset => (
                                             <AssetLibraryGridItem
                                                 key={asset.id}
                                                 asset={asset}
                                                 isSelected={selectedIds.has(asset.id)}
+                                                usageCount={assetUsageCounts.get(asset.id) || 0}
                                                 onClick={handleItemClick}
                                                 onToggleSelect={handleToggleSelection}
                                                 onContextMenu={handleContextMenuCallback}
@@ -1070,11 +1224,12 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                                                 </tr>
                                             </thead>
                                             <tbody className="divide-y divide-gray-100">
-                                                {assets.map(asset => (
+                                                {sortedAssets.map(asset => (
                                                     <AssetLibraryListItem
                                                         key={asset.id}
                                                         asset={asset}
                                                         isSelected={selectedIds.has(asset.id)}
+                                                        usageCount={assetUsageCounts.get(asset.id) || 0}
                                                         onClick={handleItemClick}
                                                         onToggleSelect={handleToggleSelection}
                                                         onContextMenu={handleContextMenuCallback}
@@ -1137,6 +1292,17 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                                     >
                                         <Download size={14} />
                                         下载文件
+                                    </button>
+                                    <button
+                                        className="w-full text-left px-4 py-2 text-sm hover:bg-green-50 hover:text-green-600 flex items-center gap-2"
+                                        onClick={() => {
+                                            setLinkingAssetIds([contextMenu.id!]);
+                                            setShowProductPicker(true);
+                                            handleCloseContextMenu();
+                                        }}
+                                    >
+                                        <Link2 size={14} />
+                                        关联到产品...
                                     </button>
                                 </>
                             )}
@@ -1351,6 +1517,21 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                     </div>
                 </div>
             )}
+
+            {/* Product Picker Modal for Linking Assets */}
+            <ProductPickerModal
+                isOpen={showProductPicker}
+                onClose={() => {
+                    setShowProductPicker(false);
+                    setLinkingAssetIds([]);
+                }}
+                onSelect={handleLinkToProduct}
+                title={`关联资产到产品`}
+                description={linkingAssetIds.length > 1
+                    ? `将选中的 ${linkingAssetIds.length} 个资产关联到目标产品`
+                    : '选择要关联的目标产品'
+                }
+            />
         </div>
     );
 }

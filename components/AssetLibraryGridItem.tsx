@@ -1,10 +1,11 @@
 import React, { memo } from 'react';
-import { FileText, Eye, Trash2, Check } from 'lucide-react';
+import { FileText, Eye, Trash2, Check, Image as ImageIcon, Link } from 'lucide-react';
 import { Asset } from '../types';
 
 interface AssetLibraryGridItemProps {
     asset: Asset;
     isSelected: boolean;
+    usageCount?: number;
     onToggleSelect: (e: React.MouseEvent, id: string) => void;
     onClick: (e: React.MouseEvent, id: string) => void;
     onContextMenu: (e: React.MouseEvent, id: string) => void;
@@ -24,6 +25,7 @@ const formatSize = (bytes: number) => {
 const AssetLibraryGridItem = memo(({
     asset,
     isSelected,
+    usageCount = 0,
     onToggleSelect,
     onClick,
     onContextMenu,
@@ -54,20 +56,34 @@ const AssetLibraryGridItem = memo(({
 
             {/* Preview Area */}
             <div className="flex-1 bg-gray-50 flex items-center justify-center relative border-b border-gray-50 overflow-hidden">
-                <div className="transform group-hover:scale-105 transition-transform duration-300 text-gray-300">
-                    {asset.format?.match(/png|jpg|jpeg|gif|webp/i) ? (
-                        <div className="flex flex-col items-center">
-                            <FileText size={48} className="text-blue-400" strokeWidth={1} />
-                        </div>
-                    ) : asset.format === 'pdf' ? (
-                        <FileText size={48} className="text-red-400" strokeWidth={1} />
-                    ) : (
-                        <FileText size={48} className="text-gray-400" strokeWidth={1} />
-                    )}
-                </div>
+                {asset.thumbnail ? (
+                    <img
+                        src={asset.thumbnail}
+                        alt={asset.name}
+                        className="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-300"
+                        loading="lazy"
+                    />
+                ) : (
+                    <div className="transform group-hover:scale-105 transition-transform duration-300 text-gray-300">
+                        {asset.format?.match(/png|jpg|jpeg|gif|webp/i) ? (
+                            <ImageIcon size={48} className="text-blue-400" strokeWidth={1} />
+                        ) : asset.format === 'pdf' ? (
+                            <FileText size={48} className="text-red-400" strokeWidth={1} />
+                        ) : (
+                            <FileText size={48} className="text-gray-400" strokeWidth={1} />
+                        )}
+                    </div>
+                )}
                 <span className="absolute bottom-2 right-2 px-1.5 py-0.5 bg-black/50 backdrop-blur-sm text-white text-[10px] font-bold rounded uppercase tracking-wider">
                     {asset.format || 'FILE'}
                 </span>
+                {/* Usage Count Badge */}
+                {usageCount > 0 && (
+                    <div className="absolute top-2 left-2 flex items-center gap-1 px-1.5 py-0.5 bg-green-500 text-white text-[10px] font-bold rounded-full shadow-sm" title={`已被 ${usageCount} 个产品引用`}>
+                        <Link size={10} />
+                        <span>{usageCount}</span>
+                    </div>
+                )}
             </div>
 
             {/* Info Area */}

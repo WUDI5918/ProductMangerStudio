@@ -1,10 +1,11 @@
 import React, { memo } from 'react';
-import { FileText, Eye, Trash2, Check } from 'lucide-react';
+import { FileText, Eye, Trash2, Check, Image as ImageIcon, Link } from 'lucide-react';
 import { Asset } from '../types';
 
 interface AssetLibraryListItemProps {
     asset: Asset;
     isSelected: boolean;
+    usageCount?: number;
     onToggleSelect: (e: React.MouseEvent, id: string) => void;
     onClick: (e: React.MouseEvent, id: string) => void;
     onContextMenu: (e: React.MouseEvent, id: string) => void;
@@ -28,6 +29,7 @@ const formatDate = (timestamp: number) => {
 const AssetLibraryListItem = memo(({
     asset,
     isSelected,
+    usageCount = 0,
     onToggleSelect,
     onClick,
     onContextMenu,
@@ -57,13 +59,29 @@ const AssetLibraryListItem = memo(({
             </td>
             <td className="px-5 py-3 font-medium text-gray-800">
                 <div className="flex items-center gap-3">
-                    <div className={`p-2 rounded-lg ${asset.format === 'pdf' ? 'bg-red-50 text-red-500' :
-                        asset.format?.match(/png|jpg/i) ? 'bg-blue-50 text-blue-500' :
-                            'bg-gray-100 text-gray-500'
-                        }`}>
-                        <FileText size={18} />
-                    </div>
+                    {asset.thumbnail ? (
+                        <img
+                            src={asset.thumbnail}
+                            alt=""
+                            className="w-10 h-10 rounded-lg object-cover border border-gray-100 shrink-0"
+                            loading="lazy"
+                        />
+                    ) : (
+                        <div className={`p-2 rounded-lg shrink-0 ${asset.format === 'pdf' ? 'bg-red-50 text-red-500' :
+                            asset.format?.match(/png|jpg|jpeg|gif|webp/i) ? 'bg-blue-50 text-blue-500' :
+                                'bg-gray-100 text-gray-500'
+                            }`}>
+                            {asset.format?.match(/png|jpg|jpeg|gif|webp/i) ? <ImageIcon size={18} /> : <FileText size={18} />}
+                        </div>
+                    )}
                     <span className="truncate max-w-[200px] md:max-w-md">{asset.name}</span>
+                    {/* Usage Count Badge */}
+                    {usageCount > 0 && (
+                        <div className="flex items-center gap-1 px-1.5 py-0.5 bg-green-100 text-green-700 text-[10px] font-bold rounded-full shrink-0" title={`已被 ${usageCount} 个产品引用`}>
+                            <Link size={10} />
+                            <span>{usageCount}</span>
+                        </div>
+                    )}
                 </div>
             </td>
             <td className="px-5 py-3">
