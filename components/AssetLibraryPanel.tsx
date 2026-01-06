@@ -9,6 +9,8 @@ import * as assetService from '../services/assetService';
 import { Asset, AssetFolder } from '../types';
 import { useToast } from '../context/ToastContext';
 import DeleteConfirmationModal from './DeleteConfirmationModal';
+import AssetLibraryGridItem from './AssetLibraryGridItem';
+import AssetLibraryListItem from './AssetLibraryListItem';
 
 // Helper to format file size
 const formatSize = (bytes: number) => {
@@ -41,6 +43,20 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
     const [searchQuery, setSearchQuery] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+    // Ref for event handlers to avoid dependency cycles/re-renders
+    const selectedIdsRef = useRef(selectedIds);
+    useEffect(() => { selectedIdsRef.current = selectedIds; }, [selectedIds]);
+
+    // Debounced Search State
+    const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(searchQuery);
+
+    // Debounce Effect
+    useEffect(() => {
+        const handler = setTimeout(() => {
+            setDebouncedSearchQuery(searchQuery);
+        }, 300);
+        return () => clearTimeout(handler);
+    }, [searchQuery]);
     const [isDragging, setIsDragging] = useState(false);
     const [contextMenu, setContextMenu] = useState<{ x: number, y: number, id: string | null } | null>(null);
 
@@ -75,7 +91,7 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
     // Load assets when folder changes
     useEffect(() => {
         loadAssets();
-    }, [currentFolderId, searchQuery, activeSection]);
+    }, [currentFolderId, debouncedSearchQuery, activeSection]);
 
     const loadFolders = async () => {
         try {
@@ -93,8 +109,8 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
             let result: Asset[] = [];
 
             if (activeSection === 'all') {
-                if (searchQuery) {
-                    const allResults = await assetService.searchAssets(searchQuery);
+                if (debouncedSearchQuery) {
+                    const allResults = await assetService.searchAssets(debouncedSearchQuery);
                     if (currentFolderId !== null) {
                         const getFolderAndChildren = (folderId: string): string[] => {
                             const children = folders.filter(f => f.parentId === folderId);
@@ -195,7 +211,7 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
         }
     };
 
-    const handlePreviewAsset = async (asset: Asset) => {
+    const handlePreviewAsset = useCallback(async (asset: Asset) => {
         try {
             const assetWithUrl = await assetService.getAssetWithURL(asset.id);
             if (assetWithUrl) {
@@ -206,7 +222,7 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
             console.error('Failed to load preview:', error);
             addToast('无法预览此文件', 'error');
         }
-    };
+    }, [addToast]);
 
     const closePreview = () => {
         if (previewUrl) {
@@ -216,7 +232,7 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
         setPreviewUrl(null);
     };
 
-    const handleDownloadAsset = async (asset: Asset) => {
+    const handleDownloadAsset = useCallback(async (asset: Asset) => {
         try {
             const assetWithUrl = await assetService.getAssetWithURL(asset.id);
             if (assetWithUrl) {
@@ -232,7 +248,7 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
             console.error('Failed to download:', error);
             addToast('下载失败', 'error');
         }
-    };
+    }, [addToast]);
 
     // Recursive folder upload logic
     const uploadFilesWithStructure = async (files: FileList | File[], baseFolderId: string | null) => {
@@ -492,30 +508,29 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
         }
     };
 
-    const handleItemClick = (e: React.MouseEvent, id: string) => {
+    const handleItemClick = useCallback((e: React.MouseEvent, id: string) => {
         if (pickerMode) {
             const asset = assets.find(a => a.id === id);
             if (asset && onAssetSelect) onAssetSelect(asset);
             return;
         }
 
-        const newSelected = new Set(selectedIds);
+        const currentSelected = selectedIdsRef.current;
+        const newSelected = new Set(currentSelected);
+
         if (e.ctrlKey || e.metaKey) {
             if (newSelected.has(id)) newSelected.delete(id);
             else newSelected.add(id);
-        } else if (e.shiftKey && selectedIds.size > 0) {
+        } else if (e.shiftKey && currentSelected.size > 0) {
             // Basic range selection
             const allItems = [...assets.map(a => a.id)];
-            const lastSelected = Array.from(selectedIds).pop()!;
+            const lastSelected = Array.from(currentSelected).pop()!;
             const start = allItems.indexOf(lastSelected);
             const end = allItems.indexOf(id);
             const range = allItems.slice(Math.min(start, end), Math.max(start, end) + 1);
             range.forEach(itemId => newSelected.add(itemId));
         } else {
-            // Smart Toggle Mode (Requested by user for "human friendly" usage)
-            // Clicking an item simply toggles it, preserving other selections.
-            // This mimics the "Checkbox" behavior on the entire row/card.
-            // To clear selection, user clicks empty space (handled by handleBackgroundClick).
+            // Smart Toggle Mode
             if (newSelected.has(id)) {
                 newSelected.delete(id);
             } else {
@@ -523,7 +538,7 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
             }
         }
         setSelectedIds(newSelected);
-    };
+    }, [assets, pickerMode, onAssetSelect]);
 
     const handleBackgroundClick = (e: React.MouseEvent) => {
         // Clear selection if clicking on the background (not on an item)
@@ -551,16 +566,27 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
         }
     };
 
-    const handleToggleSelection = (e: React.MouseEvent, id: string) => {
+    const handleToggleSelection = useCallback((e: React.MouseEvent, id: string) => {
         e.stopPropagation();
-        const newSelected = new Set(selectedIds);
-        if (newSelected.has(id)) {
-            newSelected.delete(id);
+        setSelectedIds(prev => {
+            const newSelected = new Set(prev);
+            if (newSelected.has(id)) newSelected.delete(id);
+            else newSelected.add(id);
+            return newSelected;
+        });
+    }, []);
+
+    const handleDoubleClick = useCallback((asset: Asset) => {
+        if (pickerMode && onAssetSelect) {
+            onAssetSelect(asset);
         } else {
-            newSelected.add(id);
+            handlePreviewAsset(asset);
         }
-        setSelectedIds(newSelected);
-    };
+    }, [pickerMode, onAssetSelect, handlePreviewAsset]);
+
+    const handleContextMenuCallback = useCallback((e: React.MouseEvent, id: string) => {
+        handleContextMenu(e, id);
+    }, []);
 
     const handleBatchDelete = () => {
         if (selectedIds.size === 0) return;
@@ -603,13 +629,13 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
         return () => window.removeEventListener('click', handleClickOutside);
     }, []);
 
-    const handleDeleteAsset = (assetId: string) => {
+    const handleDeleteAsset = useCallback((assetId: string) => {
         const asset = assets.find(a => a.id === assetId);
         if (asset) {
             setDeleteAssetConfirm({ id: assetId, name: asset.name, isBatch: false });
             handleCloseContextMenu();
         }
-    };
+    }, [assets]);
 
     const confirmDeleteAsset = async () => {
         if (!deleteAssetConfirm) return;
@@ -1012,85 +1038,17 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                                 {viewMode === 'grid' ? (
                                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5 content-start pb-10">
                                         {assets.map(asset => (
-                                            <div
+                                            <AssetLibraryGridItem
                                                 key={asset.id}
-                                                className={`group relative aspect-[3/4] rounded-xl overflow-hidden cursor-pointer transition-all duration-200 flex flex-col bg-white
-                                                    ${selectedIds.has(asset.id)
-                                                        ? 'ring-2 ring-blue-500 shadow-md transform scale-[1.02]'
-                                                        : 'border border-gray-100 hover:shadow-lg hover:-translate-y-1 hover:border-blue-200'
-                                                    }`}
-                                                onClick={(e) => { e.stopPropagation(); handleItemClick(e, asset.id); }}
-                                                onContextMenu={(e) => handleContextMenu(e, asset.id)}
-                                                onDoubleClick={() => {
-                                                    if (pickerMode && onAssetSelect) {
-                                                        onAssetSelect(asset);
-                                                    } else {
-                                                        handlePreviewAsset(asset);
-                                                    }
-                                                }}
-                                            >
-                                                {/* Checkbox Overlay (Visible on Hover or Selected) - Expanded Hit Area */}
-                                                <div
-                                                    className={`absolute top-0 left-0 p-4 z-10 transition-opacity duration-200 cursor-pointer ${selectedIds.has(asset.id) ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
-                                                    onClick={(e) => handleToggleSelection(e, asset.id)}
-                                                >
-                                                    <div className={`w-5 h-5 rounded border flex items-center justify-center hover:scale-110 transition-transform shadow-sm ${selectedIds.has(asset.id) ? 'bg-blue-500 border-blue-500' : 'bg-white border-gray-300'}`}>
-                                                        {selectedIds.has(asset.id) && <Check size={12} className="text-white" />}
-                                                    </div>
-                                                </div>
-
-                                                {/* Preview Area */}
-                                                <div className="flex-1 bg-gray-50 flex items-center justify-center relative border-b border-gray-50 overflow-hidden">
-                                                    {/* File Type Icon / Preview */}
-                                                    <div className="transform group-hover:scale-105 transition-transform duration-300 text-gray-300">
-                                                        {asset.format?.match(/png|jpg|jpeg|gif|webp/i) ? (
-                                                            <div className="flex flex-col items-center">
-                                                                <FileText size={48} className="text-blue-400" strokeWidth={1} />
-                                                            </div>
-                                                        ) : asset.format === 'pdf' ? (
-                                                            <FileText size={48} className="text-red-400" strokeWidth={1} />
-                                                        ) : (
-                                                            <FileText size={48} className="text-gray-400" strokeWidth={1} />
-                                                        )}
-                                                    </div>
-
-                                                    {/* Format Tag */}
-                                                    <span className="absolute bottom-2 right-2 px-1.5 py-0.5 bg-black/50 backdrop-blur-sm text-white text-[10px] font-bold rounded uppercase tracking-wider">
-                                                        {asset.format || 'FILE'}
-                                                    </span>
-                                                </div>
-
-                                                {/* Info Area */}
-                                                <div className="p-3 bg-white h-[72px] flex flex-col justify-between shrink-0">
-                                                    <div>
-                                                        <h4 className="font-medium text-gray-800 text-sm truncate leading-snug" title={asset.name}>
-                                                            {asset.name}
-                                                        </h4>
-                                                        <p className="text-[10px] text-gray-400 mt-0.5">{formatSize(asset.size)}</p>
-                                                    </div>
-                                                    <div className="text-[10px] text-gray-300 text-right font-mono">
-                                                        {new Date(asset.createdAt).toLocaleDateString()}
-                                                    </div>
-                                                </div>
-
-                                                {/* Hover Action Bar */}
-                                                <div className="absolute top-2 right-2 flex gap-1.5 opacity-0 group-hover:opacity-100 transition-all duration-200 translate-x-2 group-hover:translate-x-0">
-                                                    <button
-                                                        className="p-1.5 bg-white/90 backdrop-blur-sm rounded-lg shadow-sm text-gray-500 hover:text-blue-600 hover:bg-blue-50 transition-colors border border-gray-100"
-                                                        onClick={(e) => { e.stopPropagation(); handlePreviewAsset(asset); }}
-                                                        title="预览"
-                                                    >
-                                                        <Eye size={14} />
-                                                    </button>
-                                                    <button
-                                                        className="p-1.5 bg-white/90 backdrop-blur-sm rounded-lg shadow-sm text-gray-500 hover:text-red-600 hover:bg-red-50 transition-colors border border-gray-100"
-                                                        onClick={(e) => { e.stopPropagation(); handleDeleteAsset(asset.id); }}
-                                                        title="删除"
-                                                    >
-                                                        <Trash2 size={14} />
-                                                    </button>
-                                                </div>
-                                            </div>
+                                                asset={asset}
+                                                isSelected={selectedIds.has(asset.id)}
+                                                onClick={handleItemClick}
+                                                onToggleSelect={handleToggleSelection}
+                                                onContextMenu={handleContextMenuCallback}
+                                                onDoubleClick={handleDoubleClick}
+                                                onPreview={handlePreviewAsset}
+                                                onDelete={handleDeleteAsset}
+                                            />
                                         ))}
                                     </div>
                                 ) : (
@@ -1113,69 +1071,17 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                                             </thead>
                                             <tbody className="divide-y divide-gray-100">
                                                 {assets.map(asset => (
-                                                    <tr
+                                                    <AssetLibraryListItem
                                                         key={asset.id}
-                                                        className={`group cursor-pointer transition-colors ${selectedIds.has(asset.id)
-                                                            ? 'bg-blue-50/60'
-                                                            : 'hover:bg-gray-50'
-                                                            }`}
-                                                        onClick={(e) => { e.stopPropagation(); handleItemClick(e, asset.id); }}
-                                                        onContextMenu={(e) => handleContextMenu(e, asset.id)}
-                                                        onDoubleClick={() => {
-                                                            if (pickerMode && onAssetSelect) {
-                                                                onAssetSelect(asset);
-                                                            } else {
-                                                                handlePreviewAsset(asset);
-                                                            }
-                                                        }}
-                                                    >
-                                                        <td
-                                                            className="px-5 py-3 text-center cursor-pointer"
-                                                            onClick={(e) => { e.stopPropagation(); handleToggleSelection(e, asset.id); }}
-                                                        >
-                                                            <div
-                                                                className={`w-4 h-4 rounded border flex items-center justify-center transition-all mx-auto hover:border-blue-400 ${selectedIds.has(asset.id) ? 'bg-blue-500 border-blue-500' : 'border-gray-300 bg-white group-hover:border-blue-300'}`}
-                                                            >
-                                                                {selectedIds.has(asset.id) && <Check size={10} className="text-white" />}
-                                                            </div>
-                                                        </td>
-                                                        <td className="px-5 py-3 font-medium text-gray-800">
-                                                            <div className="flex items-center gap-3">
-                                                                <div className={`p-2 rounded-lg ${asset.format === 'pdf' ? 'bg-red-50 text-red-500' :
-                                                                    asset.format?.match(/png|jpg/i) ? 'bg-blue-50 text-blue-500' :
-                                                                        'bg-gray-100 text-gray-500'
-                                                                    }`}>
-                                                                    <FileText size={18} />
-                                                                </div>
-                                                                <span className="truncate max-w-[200px] md:max-w-md">{asset.name}</span>
-                                                            </div>
-                                                        </td>
-                                                        <td className="px-5 py-3">
-                                                            <span className="text-[10px] px-2 py-0.5 rounded-full border border-gray-100 bg-gray-50 text-gray-500 uppercase font-bold tracking-wide">
-                                                                {asset.format || 'UNKNOWN'}
-                                                            </span>
-                                                        </td>
-                                                        <td className="px-5 py-3 text-gray-500 font-mono text-xs">{formatSize(asset.size)}</td>
-                                                        <td className="px-5 py-3 text-gray-500 text-xs tabular-nums">{formatDate(asset.createdAt)}</td>
-                                                        <td className="px-5 py-3 text-right">
-                                                            <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                                <button
-                                                                    className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-all"
-                                                                    onClick={(e) => { e.stopPropagation(); handlePreviewAsset(asset); }}
-                                                                    title="预览"
-                                                                >
-                                                                    <Eye size={16} />
-                                                                </button>
-                                                                <button
-                                                                    className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-md transition-all"
-                                                                    onClick={(e) => { e.stopPropagation(); handleDeleteAsset(asset.id); }}
-                                                                    title="删除"
-                                                                >
-                                                                    <Trash2 size={16} />
-                                                                </button>
-                                                            </div>
-                                                        </td>
-                                                    </tr>
+                                                        asset={asset}
+                                                        isSelected={selectedIds.has(asset.id)}
+                                                        onClick={handleItemClick}
+                                                        onToggleSelect={handleToggleSelection}
+                                                        onContextMenu={handleContextMenuCallback}
+                                                        onDoubleClick={handleDoubleClick}
+                                                        onPreview={handlePreviewAsset}
+                                                        onDelete={handleDeleteAsset}
+                                                    />
                                                 ))}
                                             </tbody>
                                         </table>
