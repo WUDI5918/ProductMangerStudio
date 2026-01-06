@@ -23,6 +23,7 @@ import DataCenterPanel from './components/DataCenterPanel.tsx';
 import AssetLibraryPanel from './components/AssetLibraryPanel.tsx';
 import { DataProvider } from './context/DataContext.tsx';
 import { dbService } from './services/db.ts';
+import { NavigationProvider, useNavigation } from './context/NavigationContext.tsx';
 
 
 
@@ -57,6 +58,12 @@ const AppContent: React.FC = () => {
     return saved ? JSON.parse(saved) : ['系统附件'];
   });
   const { addToast } = useToast();
+  const { registerSetActiveView } = useNavigation();
+
+  // Register setActiveView with NavigationContext
+  useEffect(() => {
+    registerSetActiveView(setActiveView);
+  }, [registerSetActiveView]);
 
   useEffect(() => {
     localStorage.setItem('app_activeView', activeView);
@@ -487,9 +494,11 @@ const AppContent: React.FC = () => {
 
 const App: React.FC = () => (
   <ToastProvider>
-    <DataProvider>
-      <AppContent />
-    </DataProvider>
+    <NavigationProvider>
+      <DataProvider>
+        <AppContent />
+      </DataProvider>
+    </NavigationProvider>
   </ToastProvider>
 );
 

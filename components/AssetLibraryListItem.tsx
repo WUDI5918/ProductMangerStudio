@@ -6,6 +6,7 @@ interface AssetLibraryListItemProps {
     asset: Asset;
     isSelected: boolean;
     usageCount?: number;
+    isHighlighted?: boolean;
     onToggleSelect: (e: React.MouseEvent, id: string) => void;
     onClick: (e: React.MouseEvent, id: string) => void;
     onContextMenu: (e: React.MouseEvent, id: string) => void;
@@ -30,6 +31,7 @@ const AssetLibraryListItem = memo(({
     asset,
     isSelected,
     usageCount = 0,
+    isHighlighted = false,
     onToggleSelect,
     onClick,
     onContextMenu,
@@ -39,9 +41,12 @@ const AssetLibraryListItem = memo(({
 }: AssetLibraryListItemProps) => {
     return (
         <tr
-            className={`group cursor-pointer transition-colors ${isSelected
-                ? 'bg-blue-50/60'
-                : 'hover:bg-gray-50'
+            id={`asset-${asset.id}`}
+            className={`group cursor-pointer transition-colors ${isHighlighted
+                ? 'bg-yellow-100 animate-pulse'
+                : isSelected
+                    ? 'bg-blue-50/60'
+                    : 'hover:bg-gray-50'
                 }`}
             onClick={(e) => { e.stopPropagation(); onClick(e, asset.id); }}
             onContextMenu={(e) => onContextMenu(e, asset.id)}

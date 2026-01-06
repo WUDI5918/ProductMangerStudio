@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { useData } from '../context/DataContext.tsx';
 import { useLibrary } from '../context/LibraryContext.tsx';
 import { LibraryItem, ProductFile, FileCategory, CustomComponent, CustomComponentField, Asset, AssetCategory } from '../types.ts';
-import { FileText, Image, Box, Paperclip, Upload, Trash2, Eye, Search, Edit2, Check, ExternalLink, Table2, ChevronDown, ChevronRight, Cpu, Plus, X, Settings, GripVertical, LayoutList, LayoutGrid, Columns3, ArrowUp, ArrowDown, Image as ImageIcon, Save, Star, Library, Bookmark, Printer, Zap, Activity, Layers, Aperture, Command, Database, Server, HardDrive, Shield, Terminal, Cable, Plug, Ruler, Scale, FlaskConical, Gem, Wrench, Hammer, Thermometer, Droplets, Download, Sparkles, Loader2 } from 'lucide-react';
+import { FileText, Image, Box, Paperclip, Upload, Trash2, Eye, Search, Edit2, Check, ExternalLink, Table2, ChevronDown, ChevronRight, Cpu, Plus, X, Settings, GripVertical, LayoutList, LayoutGrid, Columns3, ArrowUp, ArrowDown, Image as ImageIcon, Save, Star, Library, Bookmark, Printer, Zap, Activity, Layers, Aperture, Command, Database, Server, HardDrive, Shield, Terminal, Cable, Plug, Ruler, Scale, FlaskConical, Gem, Wrench, Hammer, Thermometer, Droplets, Download, Sparkles, Loader2, FolderSearch } from 'lucide-react';
 import ThreeDViewer from './ThreeDViewer.tsx';
 import { DatabaseIcon } from './Icons.tsx';
 import * as XLSX from 'xlsx';
@@ -17,6 +17,7 @@ import AssetPickerModal from './AssetPickerModal';
 import { extractProductDataFromText, generateProductDescription, isGeminiConfigured, getAIProviderName } from '../services/geminiService';
 import { extractTextFromPDF, isPDFFile } from '../utils/pdfParser';
 import { AISettingsModal, getAISettings } from './AISettingsModal';
+import { useNavigation } from '../context/NavigationContext';
 
 // Internal component to handle buffered input updates (fixes IME issues and reduces re-renders)
 const BufferedInput = ({ value: initialValue, onSave, className, ...props }: React.InputHTMLAttributes<HTMLInputElement> & { value: string, onSave: (val: string) => void }) => {
@@ -107,6 +108,7 @@ import DeleteConfirmationModal from './DeleteConfirmationModal';
 const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
     const { getFiles, addFile, removeFile } = useData();
     const { updateLibraryItem: syncLibraryItem, templates, addTemplate, deleteTemplate, updateTemplate } = useLibrary();
+    const { navigateToAsset } = useNavigation();
 
     // Independent Dataset Management
     const [datasets, setDatasets] = useState<(LibraryItem & { createdAt: string })[]>([]);
@@ -1155,6 +1157,16 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                     <div className="text-xs text-gray-500">{(file.size / 1024).toFixed(1)} KB</div>
                                                 </div>
                                                 <div className="flex items-center">
+                                                    {/* View in Asset Library */}
+                                                    {(file as any).assetId && (
+                                                        <button
+                                                            onClick={(e) => { e.stopPropagation(); navigateToAsset((file as any).assetId); }}
+                                                            className="text-green-500 hover:text-green-700 transition-colors p-1 mr-1"
+                                                            title="在资产库中查看"
+                                                        >
+                                                            <FolderSearch className="h-4 w-4" />
+                                                        </button>
+                                                    )}
                                                     <a
                                                         href={file.url}
                                                         download={file.name}
@@ -1278,6 +1290,16 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                                                     >
                                                         <Download className="h-3 w-3" /> 下载
                                                     </a>
+                                                    {/* View in Asset Library button - only for linked assets */}
+                                                    {(file as any).assetId && (
+                                                        <button
+                                                            onClick={() => navigateToAsset((file as any).assetId)}
+                                                            className="flex items-center justify-center gap-1 py-1.5 px-2 text-sm text-green-700 bg-green-50 hover:bg-green-100 rounded border border-green-200 transition-colors"
+                                                            title="在资产库中查看"
+                                                        >
+                                                            <FolderSearch className="h-3 w-3" />
+                                                        </button>
+                                                    )}
                                                 </div>
                                             </div>
                                         ))}

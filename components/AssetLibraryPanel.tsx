@@ -14,6 +14,7 @@ import AssetLibraryGridItem from './AssetLibraryGridItem';
 import AssetLibraryListItem from './AssetLibraryListItem';
 import AssetLibraryFolderItem from './AssetLibraryFolderItem';
 import ProductPickerModal from './ProductPickerModal';
+import { useNavigation } from '../context/NavigationContext';
 
 // Helper to format file size
 const formatSize = (bytes: number) => {
@@ -37,6 +38,10 @@ interface AssetLibraryPanelProps {
 
 export default function AssetLibraryPanel({ onClose, pickerMode = false, onAssetSelect }: AssetLibraryPanelProps) {
     const { addToast } = useToast();
+    const { highlightAssetId, clearHighlight } = useNavigation();
+
+    // Highlighted asset state (for visual animation)
+    const [highlightedAssetId, setHighlightedAssetId] = useState<string | null>(null);
 
     // State
     const [folders, setFolders] = useState<AssetFolder[]>([]);
@@ -110,6 +115,36 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
     useEffect(() => {
         loadAssets();
     }, [currentFolderId, debouncedSearchQuery, activeSection]);
+
+    // Handle navigation highlight (from Data Center "View in Asset Library")
+    useEffect(() => {
+        if (highlightAssetId) {
+            // Find the asset and navigate to its folder
+            assetService.getAsset(highlightAssetId).then(asset => {
+                if (asset) {
+                    // Navigate to the asset's folder
+                    setCurrentFolderId(asset.folderId);
+                    setActiveSection('all');
+                    setSearchQuery('');
+
+                    // Set highlight with a slight delay to allow UI to update
+                    setTimeout(() => {
+                        setHighlightedAssetId(highlightAssetId);
+                        // Scroll to the asset
+                        const element = document.getElementById(`asset-${highlightAssetId}`);
+                        if (element) {
+                            element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                        // Clear highlight after animation
+                        setTimeout(() => {
+                            setHighlightedAssetId(null);
+                        }, 3000);
+                    }, 300);
+                }
+            });
+            clearHighlight();
+        }
+    }, [highlightAssetId, clearHighlight]);
 
     const loadFolders = async () => {
         try {
@@ -1196,6 +1231,7 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                                                 asset={asset}
                                                 isSelected={selectedIds.has(asset.id)}
                                                 usageCount={assetUsageCounts.get(asset.id) || 0}
+                                                isHighlighted={highlightedAssetId === asset.id}
                                                 onClick={handleItemClick}
                                                 onToggleSelect={handleToggleSelection}
                                                 onContextMenu={handleContextMenuCallback}
@@ -1230,6 +1266,7 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                                                         asset={asset}
                                                         isSelected={selectedIds.has(asset.id)}
                                                         usageCount={assetUsageCounts.get(asset.id) || 0}
+                                                        isHighlighted={highlightedAssetId === asset.id}
                                                         onClick={handleItemClick}
                                                         onToggleSelect={handleToggleSelection}
                                                         onContextMenu={handleContextMenuCallback}
