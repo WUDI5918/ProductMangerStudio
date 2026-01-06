@@ -512,30 +512,42 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
             const range = allItems.slice(Math.min(start, end), Math.max(start, end) + 1);
             range.forEach(itemId => newSelected.add(itemId));
         } else {
-            // Click on row body (not checkbox) -> Do nothing for selection to prevent accidental reset.
-            // Selection is now handled primarily by checkboxes or specific intent.
-            // If we really want "click row to select exclusively", we could keep this. 
-            // But user asked to "only select on first column". 
-            // So here we act as "Preview" or "Focus".
-            // We can just return logic here or select single item if that's desired behavior?
-            // User said: "Click other columns do not select".
-            // So we actually REMOVE the default selection logic from here if it was triggered by row click.
-            // BUT wait, this function is bound to `onClick` on the row in Grid View?
-            // In List View we removed onClick from row.
-            // In Grid View we still have it on the card.
-            // Let's support default single select on Grid Card click, but maybe user wants same behavior there?
-            // User specifically said "Only first column optional".
-            // For Grid, the whole card is the "row". So usually clicking card selects it.
-            // Let's keep typical Grid behavior (Select) but for List view this function is simply not called by row click anymore.
+            // Smart Toggle Mode (Requested by user for "human friendly" usage)
+            // Clicking an item simply toggles it, preserving other selections.
+            // This mimics the "Checkbox" behavior on the entire row/card.
+            // To clear selection, user clicks empty space (handled by handleBackgroundClick).
+            if (newSelected.has(id)) {
+                newSelected.delete(id);
+            } else {
+                newSelected.add(id);
+            }
         }
-        // setSelectedIds(newSelected); // Moved logic to handleToggleSelection for List View
+        setSelectedIds(newSelected);
+    };
+
+    const handleBackgroundClick = (e: React.MouseEvent) => {
+        // Clear selection if clicking on the background (not on an item)
+        // We check if the default is prevented to ensure we don't clear when clicking a button/item
+        if (e.defaultPrevented) return;
+        // Also ensure we aren't dragging
+        if (isDragging) return;
+
+        setSelectedIds(new Set());
     };
 
     const handleSelectAll = () => {
-        if (selectedIds.size === assets.length && assets.length > 0) {
-            setSelectedIds(new Set());
+        const allVisibleSelected = assets.length > 0 && assets.every(a => selectedIds.has(a.id));
+
+        if (allVisibleSelected) {
+            // Deselect all visible assets
+            const newSelected = new Set(selectedIds);
+            assets.forEach(a => newSelected.delete(a.id));
+            setSelectedIds(newSelected);
         } else {
-            setSelectedIds(new Set(assets.map(a => a.id)));
+            // Select all visible assets
+            const newSelected = new Set(selectedIds);
+            assets.forEach(a => newSelected.add(a.id));
+            setSelectedIds(newSelected);
         }
     };
 
@@ -901,10 +913,10 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                                     <button
                                         onClick={handleSelectAll}
                                         className="hidden md:flex items-center gap-2 px-3 py-2 text-gray-600 hover:text-blue-600 hover:bg-gray-100 rounded-lg text-sm font-medium transition-colors"
-                                        title={selectedIds.size === assets.length ? '取消全选' : '全选'}
+                                        title={assets.length > 0 && assets.every(a => selectedIds.has(a.id)) ? '取消全选' : '全选'}
                                     >
-                                        <div className={`w-4 h-4 rounded border flex items-center justify-center ${selectedIds.size === assets.length ? 'bg-blue-600 border-blue-600' : 'border-gray-400'}`}>
-                                            {selectedIds.size === assets.length && <Check size={10} className="text-white" />}
+                                        <div className={`w-4 h-4 rounded border flex items-center justify-center ${assets.length > 0 && assets.every(a => selectedIds.has(a.id)) ? 'bg-blue-600 border-blue-600' : 'border-gray-400'}`}>
+                                            {assets.length > 0 && assets.every(a => selectedIds.has(a.id)) && <Check size={10} className="text-white" />}
                                             {selectedIds.size > 0 && selectedIds.size < assets.length && <div className="w-2 h-0.5 bg-blue-600" />}
                                         </div>
                                         <span className="hidden lg:inline">全选</span>
@@ -956,6 +968,7 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                         onDragLeave={handleDragLeave}
                         onDrop={handleDrop}
                         onContextMenu={(e) => handleContextMenu(e, null)}
+                        onClick={handleBackgroundClick} // Add background click handler
                         className={`flex-1 relative min-h-[400px] rounded-2xl transition-all duration-300 ${isDragging
                             ? 'bg-blue-50/80 ring-2 ring-blue-500 ring-dashed shadow-inner'
                             : 'hover:bg-gray-50/30'
@@ -1006,7 +1019,7 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                                                         ? 'ring-2 ring-blue-500 shadow-md transform scale-[1.02]'
                                                         : 'border border-gray-100 hover:shadow-lg hover:-translate-y-1 hover:border-blue-200'
                                                     }`}
-                                                onClick={(e) => handleItemClick(e, asset.id)}
+                                                onClick={(e) => { e.stopPropagation(); handleItemClick(e, asset.id); }}
                                                 onContextMenu={(e) => handleContextMenu(e, asset.id)}
                                                 onDoubleClick={() => {
                                                     if (pickerMode && onAssetSelect) {
@@ -1086,9 +1099,9 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                                             <thead className="bg-gray-50 text-gray-500 font-medium border-b border-gray-200">
                                                 <tr>
                                                     <th className="px-5 py-3 w-10 text-center cursor-pointer group" onClick={handleSelectAll}>
-                                                        <div className={`w-4 h-4 rounded border flex items-center justify-center mx-auto transition-colors ${selectedIds.size > 0 && selectedIds.size === assets.length ? 'bg-blue-600 border-blue-600' : 'border-gray-300 bg-white group-hover:border-blue-400'}`}>
-                                                            {selectedIds.size > 0 && selectedIds.size === assets.length && <Check size={10} className="text-white" />}
-                                                            {selectedIds.size > 0 && selectedIds.size < assets.length && <div className="w-2 h-0.5 bg-blue-500" />}
+                                                        <div className={`w-4 h-4 rounded border flex items-center justify-center mx-auto transition-colors ${assets.length > 0 && assets.every(a => selectedIds.has(a.id)) ? 'bg-blue-600 border-blue-600' : 'border-gray-300 bg-white group-hover:border-blue-400'}`}>
+                                                            {assets.length > 0 && assets.every(a => selectedIds.has(a.id)) && <Check size={10} className="text-white" />}
+                                                            {!assets.every(a => selectedIds.has(a.id)) && assets.some(a => selectedIds.has(a.id)) && <div className="w-2 h-0.5 bg-blue-500" />}
                                                         </div>
                                                     </th>
                                                     <th className="px-5 py-3 font-semibold text-xs uppercase tracking-wider">名称</th>
@@ -1106,6 +1119,7 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                                                             ? 'bg-blue-50/60'
                                                             : 'hover:bg-gray-50'
                                                             }`}
+                                                        onClick={(e) => { e.stopPropagation(); handleItemClick(e, asset.id); }}
                                                         onContextMenu={(e) => handleContextMenu(e, asset.id)}
                                                         onDoubleClick={() => {
                                                             if (pickerMode && onAssetSelect) {
@@ -1117,7 +1131,7 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                                                     >
                                                         <td
                                                             className="px-5 py-3 text-center cursor-pointer"
-                                                            onClick={(e) => handleToggleSelection(e, asset.id)}
+                                                            onClick={(e) => { e.stopPropagation(); handleToggleSelection(e, asset.id); }}
                                                         >
                                                             <div
                                                                 className={`w-4 h-4 rounded border flex items-center justify-center transition-all mx-auto hover:border-blue-400 ${selectedIds.has(asset.id) ? 'bg-blue-500 border-blue-500' : 'border-gray-300 bg-white group-hover:border-blue-300'}`}
