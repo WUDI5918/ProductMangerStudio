@@ -27,6 +27,7 @@ export interface LibraryItem {
   coverImageData?: string;
   imageObjectFit?: 'contain' | 'cover' | 'fill';
   customComponents?: CustomComponent[];
+  customFileTabs?: { id: string; label: string }[];
 }
 
 export interface CustomComponentField {
@@ -57,7 +58,7 @@ export interface CustomComponentTemplate {
   isGlobal?: boolean;
 }
 
-export type FileCategory = 'manual' | 'guide' | '2d' | '3d' | 'attachment' | 'bom';
+export type FileCategory = 'manual' | 'guide' | '2d' | '3d' | 'attachment' | 'bom' | (string & {});
 
 export interface ProductFile {
   id: string;

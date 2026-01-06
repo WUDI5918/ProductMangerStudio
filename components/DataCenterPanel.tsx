@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { useData } from '../context/DataContext.tsx';
 import { useLibrary } from '../context/LibraryContext.tsx';
 import { LibraryItem, ProductFile, FileCategory, CustomComponent, CustomComponentField, Asset, AssetCategory } from '../types.ts';
-import { FileText, Image, Box, Paperclip, Upload, Trash2, Eye, Search, Edit2, Check, ExternalLink, Table2, ChevronDown, ChevronRight, Cpu, Plus, X, Settings, GripVertical, LayoutList, LayoutGrid, Columns3, ArrowUp, ArrowDown, Image as ImageIcon, Save, Star, Library, Bookmark, Printer, Zap, Activity, Layers, Aperture, Command, Database, Server, HardDrive, Shield, Terminal, Cable, Plug, Ruler, Scale, FlaskConical, Gem, Wrench, Hammer, Thermometer, Droplets, Download, Sparkles, Loader2, FolderSearch } from 'lucide-react';
+import { FileText, Image, Box, Paperclip, Upload, Trash2, Eye, Search, Edit2, Check, ExternalLink, Table2, ChevronDown, ChevronRight, Cpu, Plus, X, Settings, GripVertical, LayoutList, LayoutGrid, Columns3, ArrowUp, ArrowDown, Image as ImageIcon, Save, Star, Library, Bookmark, Printer, Zap, Activity, Layers, Aperture, Command, Database, Server, HardDrive, Shield, Terminal, Cable, Plug, Ruler, Scale, FlaskConical, Gem, Wrench, Hammer, Thermometer, Droplets, Download, Sparkles, Loader2, FolderSearch, Folder, FolderPlus } from 'lucide-react';
 import ThreeDViewer from './ThreeDViewer.tsx';
 import { DatabaseIcon } from './Icons.tsx';
 import * as XLSX from 'xlsx';
@@ -247,6 +247,10 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
     const [aspect, setAspect] = useState(1);
     const [croppedAreaPixels, setCroppedAreaPixels] = useState<any>(null);
     const [isCropping, setIsCropping] = useState(false);
+
+    // Custom File Tabs State
+    const [isAddingTab, setIsAddingTab] = useState(false);
+    const [newTabName, setNewTabName] = useState('');
 
     const fileInputRef = React.useRef<HTMLInputElement>(null);
     const reportRef = useRef<HTMLDivElement>(null);
@@ -650,11 +654,20 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
         return files.filter(f => f.category === activeTab);
     }, [files, activeTab]);
 
-    // Dynamic Tabs from Custom Components
+    // Dynamic Tabs from Custom Components and Custom File Tabs
     const dynamicTabs = useMemo(() => {
-        if (!selectedItem || !selectedItem.customComponents) return FILE_TABS;
+        if (!selectedItem) return FILE_TABS;
 
-        const componentTabs = Array.from(new Set(selectedItem.customComponents
+        // 1. Custom File Tabs (User defined folders)
+        const customFileTabs = (selectedItem.customFileTabs || []).map(t => ({
+            id: t.label, // Use label as the ID/category
+            label: t.label,
+            icon: Folder,
+            isCustomFileTab: true
+        }));
+
+        // 2. Custom Components Tabs
+        const componentTabs = Array.from(new Set((selectedItem.customComponents || [])
             .map(c => c.tabName)
             .filter((name): name is string => !!name)
         )).map(name => ({
@@ -664,8 +677,61 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
             isComponent: true
         }));
 
-        return [...componentTabs, ...FILE_TABS];
+        // Order: Custom Files -> Default Files -> Components
+        // Or: Default Files -> Custom Files -> Components
+        return [...FILE_TABS, ...customFileTabs, ...componentTabs];
     }, [selectedItem]);
+
+    // Auto-switch tab if current one becomes invalid (e.g. after deleting a tab or switching products)
+    useEffect(() => {
+        if (dynamicTabs.length > 0 && !dynamicTabs.some(t => t.id === activeTab)) {
+            setActiveTab('manual');
+        }
+    }, [dynamicTabs, activeTab]);
+
+    const handleAddCustomTab = async () => {
+        if (!newTabName.trim() || !selectedItem) return;
+        const name = newTabName.trim();
+
+        // Validation
+        if (name.toLowerCase().startsWith('comp_')) {
+            alert('标签名称不能以 "comp_" 开头');
+            return;
+        }
+
+        // Check duplicates (checking both ID and Label to avoid conflicts with reserved keys or visual names)
+        if (dynamicTabs.some(t => t.id === name || t.label === name)) {
+            alert('标签名称已存在');
+            return;
+        }
+
+        const newTab = { id: uuidv4(), label: name };
+        const updatedTabs = [...(selectedItem.customFileTabs || []), newTab];
+        updateLibraryItem({ ...selectedItem, customFileTabs: updatedTabs }, true);
+
+        setNewTabName('');
+        setIsAddingTab(false);
+        setActiveTab(name);
+    };
+
+    const handleDeleteCustomTab = async (tabLabel: string, e: React.MouseEvent) => {
+        e.stopPropagation();
+        if (!selectedItem || !confirm(`确定要删除"${tabLabel}"标签及其下的文件吗？`)) return;
+
+        // 1. Remove files in this category
+        const filesToRemove = files.filter(f => f.category === tabLabel);
+        for (const file of filesToRemove) {
+            await handleRemove(file.id);
+        }
+
+        // 2. Remove the tab
+        const updatedTabs = (selectedItem.customFileTabs || []).filter(t => t.label !== tabLabel);
+        updateLibraryItem({ ...selectedItem, customFileTabs: updatedTabs }, true);
+
+        if (activeTab === tabLabel) {
+            setActiveTab('manual');
+        }
+    };
 
     const activeComponents = useMemo(() => {
         if (!selectedItem || !activeTab.startsWith('comp_')) return [];
@@ -1064,20 +1130,65 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                         </div>
 
                         {/* Tabs */}
-                        <div className="flex shrink-0 border-b border-gray-200 bg-gray-50 px-6 overflow-x-auto no-scrollbar">
+                        <div className="flex shrink-0 border-b border-gray-200 bg-gray-50 px-6 overflow-x-auto no-scrollbar items-center">
                             {dynamicTabs.map(tab => (
                                 <button
                                     key={tab.id}
                                     onClick={() => { setActiveTab(tab.id); setPreviewFile(null); }}
-                                    className={`flex items-center gap-2 px-6 py-3 border-b-2 text-sm font-medium transition-colors whitespace-nowrap ${activeTab === tab.id
+                                    className={`relative flex items-center gap-2 px-6 py-3 border-b-2 text-sm font-medium transition-colors whitespace-nowrap group ${activeTab === tab.id
                                         ? 'border-orange-500 text-orange-600 bg-white'
                                         : 'border-transparent text-gray-600 hover:text-gray-900 hover:bg-gray-100'
                                         }`}
                                 >
                                     <tab.icon className="h-4 w-4" />
                                     {tab.label}
+
+                                    {/* Delete Button for Custom File Tabs */}
+                                    {(tab as any).isCustomFileTab && (
+                                        <div
+                                            onClick={(e) => handleDeleteCustomTab(tab.label, e)}
+                                            className="ml-2 p-0.5 rounded-full hover:bg-red-100 text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all"
+                                        >
+                                            <X className="h-3 w-3" />
+                                        </div>
+                                    )}
                                 </button>
                             ))}
+
+                            {/* Add Tab Button */}
+                            <div className="flex items-center ml-2 border-l border-gray-200 pl-2 h-8">
+                                {isAddingTab ? (
+                                    <div className="flex items-center bg-white rounded-lg border border-orange-200 shadow-sm overflow-hidden animate-in fade-in slide-in-from-left-2">
+                                        <input
+                                            type="text"
+                                            value={newTabName}
+                                            onChange={(e) => setNewTabName(e.target.value)}
+                                            className="w-32 px-3 py-1.5 text-xs focus:outline-none"
+                                            placeholder="标签名称..."
+                                            autoFocus
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter') handleAddCustomTab();
+                                                if (e.key === 'Escape') setIsAddingTab(false);
+                                            }}
+                                        />
+                                        <button onClick={handleAddCustomTab} className="p-1.5 hover:bg-green-50 text-green-600 border-l border-gray-100">
+                                            <Check className="h-3.5 w-3.5" />
+                                        </button>
+                                        <button onClick={() => setIsAddingTab(false)} className="p-1.5 hover:bg-red-50 text-red-500 border-l border-gray-100">
+                                            <X className="h-3.5 w-3.5" />
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <button
+                                        onClick={() => setIsAddingTab(true)}
+                                        className="p-1.5 text-gray-400 hover:text-orange-500 hover:bg-orange-50 rounded-lg transition-colors flex items-center gap-1 text-xs font-bold"
+                                        title="添加自定义标签页"
+                                    >
+                                        <FolderPlus className="h-4 w-4" />
+                                        添加
+                                    </button>
+                                )}
+                            </div>
                         </div>
 
                         {/* Content Area */}

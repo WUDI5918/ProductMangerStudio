@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { X, Search, Package, Check, Loader2, FileText, Image, Box, Table2, Paperclip, FolderOpen } from 'lucide-react';
+import { X, Search, Package, Check, Loader2, FileText, Image, Box, Table2, Paperclip, FolderOpen, Folder } from 'lucide-react';
 import { dbService } from '../services/db';
 import { LibraryItem, FileCategory } from '../types';
 import { useModalScrollLock } from '../hooks/useModalScrollLock';
@@ -169,23 +169,34 @@ export default function ProductPickerModal({
                                 <span className="text-sm font-medium text-gray-700">选择关联位置</span>
                             </div>
                             <div className="grid grid-cols-3 gap-2">
-                                {FILE_TABS.map(tab => {
-                                    const Icon = tab.icon;
-                                    const isSelected = selectedCategory === tab.id;
-                                    return (
-                                        <button
-                                            key={tab.id}
-                                            onClick={() => setSelectedCategory(tab.id)}
-                                            className={`flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs font-medium transition-all ${isSelected
-                                                ? 'bg-blue-600 text-white shadow-sm shadow-blue-200'
-                                                : 'bg-white border border-gray-200 text-gray-600 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600'
-                                                }`}
-                                        >
-                                            <Icon size={14} className={isSelected ? 'text-blue-200' : 'text-gray-400'} />
-                                            <span className="truncate">{tab.label}</span>
-                                        </button>
-                                    );
-                                })}
+                                {(() => {
+                                    // Merge default tabs with custom tabs from the selected product
+                                    const selectedProduct = products.find(p => p.id === selectedId);
+                                    const customTabs = (selectedProduct?.customFileTabs || []).map(t => ({
+                                        id: t.label as FileCategory,
+                                        label: t.label,
+                                        icon: Folder
+                                    }));
+                                    const mergedTabs = [...FILE_TABS, ...customTabs];
+
+                                    return mergedTabs.map(tab => {
+                                        const Icon = tab.icon;
+                                        const isSelected = selectedCategory === tab.id;
+                                        return (
+                                            <button
+                                                key={tab.id}
+                                                onClick={() => setSelectedCategory(tab.id)}
+                                                className={`flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs font-medium transition-all ${isSelected
+                                                    ? 'bg-blue-600 text-white shadow-sm shadow-blue-200'
+                                                    : 'bg-white border border-gray-200 text-gray-600 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600'
+                                                    }`}
+                                            >
+                                                <Icon size={14} className={isSelected ? 'text-blue-200' : 'text-gray-400'} />
+                                                <span className="truncate">{tab.label}</span>
+                                            </button>
+                                        );
+                                    });
+                                })()}
                             </div>
                         </div>
                     )}
@@ -209,8 +220,8 @@ export default function ProductPickerModal({
                             确认关联
                         </button>
                     </div>
-                </div>
-            </div>
+                </div >
+            </div >
         </>
     );
 }
