@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, Sparkles, Key, Check, Eye, EyeOff, Bot, Zap, Settings2, ExternalLink, Cpu } from 'lucide-react';
+import { useModalScrollLock } from '../hooks/useModalScrollLock';
 
 export type AIProvider = 'deepseek' | 'gemini';
 
@@ -126,6 +127,8 @@ export const AISettingsModal: React.FC<AISettingsModalProps> = ({ isOpen, onClos
     const isCurrentKeyEmpty = () => {
         return settings.provider === 'deepseek' ? !settings.deepseekApiKey : !settings.geminiApiKey;
     };
+
+    useModalScrollLock(isOpen);
 
     if (!isOpen) return null;
 

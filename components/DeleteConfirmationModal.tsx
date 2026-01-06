@@ -1,5 +1,6 @@
 import React from 'react';
 import { Trash2 } from 'lucide-react';
+import { useModalScrollLock } from '../hooks/useModalScrollLock';
 
 interface DeleteConfirmationModalProps {
     isOpen: boolean;
@@ -17,6 +18,8 @@ const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = ({
     itemName,
     description
 }) => {
+    useModalScrollLock(isOpen);
+
     if (!isOpen) return null;
 
     return (

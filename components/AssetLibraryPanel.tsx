@@ -51,6 +51,8 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
     const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
     const [searchQuery, setSearchQuery] = useState('');
     const [isLoading, setIsLoading] = useState(false);
+    // Ref to track if we're doing a silent load (e.g., during navigation highlight)
+    const silentLoadingRef = useRef(false);
     const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
     // Ref for event handlers to avoid dependency cycles/re-renders
     const selectedIdsRef = useRef(selectedIds);
@@ -123,34 +125,43 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
     // Handle navigation highlight (from Data Center "View in Asset Library")
     useEffect(() => {
         if (highlightAssetId) {
-            // Find the asset and navigate to its folder
-            assetService.getAsset(highlightAssetId).then(asset => {
-                if (asset) {
-                    // Navigate to the asset's folder
-                    setCurrentFolderId(asset.folderId);
-                    setActiveSection('all');
-                    setSearchQuery('');
+            // Clear the navigation context immediately to prevent re-triggering
+            clearHighlight();
 
-                    // Set highlight with a slight delay to allow UI to update
+            // Find the asset and navigate to its folder
+            assetService.getAsset(highlightAssetId).then(async asset => {
+                if (asset) {
+                    // Enable silent loading to prevent flash
+                    silentLoadingRef.current = true;
+                    const needsFolderChange = currentFolderId !== asset.folderId;
+                    const needsSectionChange = activeSection !== 'all';
+                    const needsSearchClear = searchQuery !== '';
+
+                    // Only update states that need changing
+                    if (needsFolderChange) setCurrentFolderId(asset.folderId);
+                    if (needsSectionChange) setActiveSection('all');
+                    if (needsSearchClear) setSearchQuery('');
+
+                    // Wait for assets to load before highlighting
+                    // Use a longer delay to ensure the DOM is fully rendered
                     setTimeout(() => {
+                        // Reset silent loading flag
+                        silentLoadingRef.current = false;
+
                         setHighlightedAssetId(highlightAssetId);
-                        // Scroll to the asset
                         const element = document.getElementById(`asset-${highlightAssetId}`);
                         if (element) {
                             element.scrollIntoView({ behavior: 'smooth', block: 'center' });
                         }
-                        // Show toast
-                        addToast(`已定位到: ${asset.name}`, 'success');
                         // Clear highlight after animation
                         setTimeout(() => {
                             setHighlightedAssetId(null);
                         }, 3000);
-                    }, 300);
+                    }, 500);
                 }
             });
-            clearHighlight();
         }
-    }, [highlightAssetId, clearHighlight]);
+    }, [highlightAssetId]);
 
     const loadFolders = async () => {
         try {
@@ -163,7 +174,10 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
     };
 
     const loadAssets = async () => {
-        setIsLoading(true);
+        // Only show loading indicator if not in silent mode
+        if (!silentLoadingRef.current) {
+            setIsLoading(true);
+        }
         try {
             let result: Asset[] = [];
 

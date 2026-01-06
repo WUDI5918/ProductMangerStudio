@@ -1,6 +1,7 @@
 import React from 'react';
 import AssetLibraryPanel from './AssetLibraryPanel';
 import { Asset } from '../types';
+import { useModalScrollLock } from '../hooks/useModalScrollLock';
 
 interface AssetPickerModalProps {
     isOpen: boolean;
@@ -9,6 +10,8 @@ interface AssetPickerModalProps {
 }
 
 export default function AssetPickerModal({ isOpen, onClose, onSelect }: AssetPickerModalProps) {
+    useModalScrollLock(isOpen);
+
     if (!isOpen) return null;
 
     return (

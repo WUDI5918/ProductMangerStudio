@@ -7,6 +7,14 @@ interface NavigationContextType {
     highlightAssetId: string | null;
     // Clear the highlight after it's been handled
     clearHighlight: () => void;
+
+    // Navigate to data center and highlight specific product
+    navigateToProduct: (productId: string) => void;
+    // The product ID to highlight (consumed by DataCenterPanel)
+    highlightProductId: string | null;
+    // Clear the product highlight after it's been handled
+    clearProductHighlight: () => void;
+
     // Active view setter (to be connected from App)
     setActiveView: ((view: 'naming' | 'library' | 'datacenter' | 'asset-library') => void) | null;
     registerSetActiveView: (setter: (view: 'naming' | 'library' | 'datacenter' | 'asset-library') => void) => void;
@@ -16,6 +24,7 @@ const NavigationContext = createContext<NavigationContextType | null>(null);
 
 export function NavigationProvider({ children }: { children: ReactNode }) {
     const [highlightAssetId, setHighlightAssetId] = useState<string | null>(null);
+    const [highlightProductId, setHighlightProductId] = useState<string | null>(null);
     const [setActiveViewFn, setSetActiveViewFn] = useState<((view: 'naming' | 'library' | 'datacenter' | 'asset-library') => void) | null>(null);
 
     const registerSetActiveView = useCallback((setter: (view: 'naming' | 'library' | 'datacenter' | 'asset-library') => void) => {
@@ -33,11 +42,25 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
         setHighlightAssetId(null);
     }, []);
 
+    const navigateToProduct = useCallback((productId: string) => {
+        setHighlightProductId(productId);
+        if (setActiveViewFn) {
+            setActiveViewFn('datacenter');
+        }
+    }, [setActiveViewFn]);
+
+    const clearProductHighlight = useCallback(() => {
+        setHighlightProductId(null);
+    }, []);
+
     return (
         <NavigationContext.Provider value={{
             navigateToAsset,
             highlightAssetId,
             clearHighlight,
+            navigateToProduct,
+            highlightProductId,
+            clearProductHighlight,
             setActiveView: setActiveViewFn,
             registerSetActiveView
         }}>

@@ -108,7 +108,7 @@ import DeleteConfirmationModal from './DeleteConfirmationModal';
 const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
     const { getFiles, addFile, removeFile } = useData();
     const { updateLibraryItem: syncLibraryItem, templates, addTemplate, deleteTemplate, updateTemplate } = useLibrary();
-    const { navigateToAsset } = useNavigation();
+    const { navigateToAsset, highlightProductId, clearProductHighlight } = useNavigation();
 
     // Independent Dataset Management
     const [datasets, setDatasets] = useState<(LibraryItem & { createdAt: string })[]>([]);
@@ -133,6 +133,24 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
     useEffect(() => {
         fetchDatasets();
     }, [items]); // Re-fetch when items (library) changes to catch new additions
+
+    // Handle navigation highlight (from AssetUsageModal "Jump to Product")
+    useEffect(() => {
+        if (highlightProductId) {
+            // Select the product
+            setSelectedItemId(highlightProductId);
+
+            // Scroll to the product card after a short delay
+            setTimeout(() => {
+                const element = document.getElementById(`product-card-${highlightProductId}`);
+                if (element) {
+                    element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            }, 300);
+
+            clearProductHighlight();
+        }
+    }, [highlightProductId, clearProductHighlight]);
 
     // Wrap library update to trigger local re-fetch and state update
     const updateLibraryItem = async (item: LibraryItem, silent?: boolean) => {
@@ -793,6 +811,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                     {filteredDatasets.map(item => (
                         <div
                             key={item.id}
+                            id={`product-card-${item.id}`}
                             onClick={() => {
                                 if (selectedItemId !== item.id) {
                                     // Clear expanded components when switching products

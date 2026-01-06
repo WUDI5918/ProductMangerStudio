@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import ReactDOM from 'react-dom';
 import { X, Link2, ExternalLink, Unlink, Package, Loader2 } from 'lucide-react';
 import * as assetService from '../services/assetService';
 import { dbService } from '../services/db';
 import { useNavigation } from '../context/NavigationContext';
+import { useModalScrollLock } from '../hooks/useModalScrollLock';
 
 interface LinkedProduct {
     id: string;
@@ -22,13 +24,16 @@ interface AssetUsageModalProps {
 export default function AssetUsageModal({ isOpen, onClose, assetId, assetName, onUnlink }: AssetUsageModalProps) {
     const [linkedProducts, setLinkedProducts] = useState<LinkedProduct[]>([]);
     const [isLoading, setIsLoading] = useState(true);
-    const { navigateToAsset } = useNavigation();
+    const { navigateToProduct } = useNavigation();
 
     useEffect(() => {
         if (isOpen && assetId) {
             loadLinkedProducts();
         }
     }, [isOpen, assetId]);
+
+    // Lock body scroll when modal is open
+    useModalScrollLock(isOpen);
 
     const loadLinkedProducts = async () => {
         setIsLoading(true);
@@ -71,21 +76,24 @@ export default function AssetUsageModal({ isOpen, onClose, assetId, assetName, o
     };
 
     const handleNavigateToProduct = (productId: string) => {
-        // Navigate to Data Center and select this product
-        // For now, just close the modal - full navigation can be added later
+        // Navigate to Data Center and highlight this product
+        navigateToProduct(productId);
         onClose();
     };
 
     if (!isOpen) return null;
 
-    return (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 backdrop-blur-sm" onClick={onClose}>
+    return ReactDOM.createPortal(
+        <div
+            className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/60"
+            onClick={onClose}
+        >
             <div
                 className="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden"
                 onClick={e => e.stopPropagation()}
             >
                 {/* Header */}
-                <div className="bg-gradient-to-r from-green-500 to-emerald-600 px-6 py-4 flex items-center justify-between">
+                <div className="bg-gradient-to-r from-green-500 to-emerald-600 px-6 py-4 flex items-center justify-between select-none">
                     <div className="flex items-center gap-3 text-white">
                         <div className="p-2 bg-white/20 rounded-lg">
                             <Link2 size={20} />
@@ -104,7 +112,7 @@ export default function AssetUsageModal({ isOpen, onClose, assetId, assetName, o
                 </div>
 
                 {/* Content */}
-                <div className="p-6 max-h-[400px] overflow-y-auto">
+                <div className="p-6 max-h-[400px] overflow-y-auto custom-scrollbar">
                     {isLoading ? (
                         <div className="flex flex-col items-center justify-center py-12 text-gray-400">
                             <Loader2 className="h-8 w-8 animate-spin mb-3" />
@@ -118,36 +126,37 @@ export default function AssetUsageModal({ isOpen, onClose, assetId, assetName, o
                         </div>
                     ) : (
                         <div className="space-y-3">
-                            <p className="text-sm text-gray-500 mb-4">
+                            <p className="text-sm text-gray-500 mb-4 flex items-center gap-2">
+                                <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span>
                                 此资产被 <span className="font-bold text-green-600">{linkedProducts.length}</span> 个产品引用
                             </p>
                             {linkedProducts.map(product => (
                                 <div
                                     key={product.id}
-                                    className="flex items-center justify-between p-4 bg-gray-50 rounded-xl border border-gray-100 hover:border-green-200 hover:bg-green-50/30 transition-colors group"
+                                    className="flex items-center justify-between p-4 bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md hover:border-green-200 transition-all group"
                                 >
                                     <div className="flex items-center gap-3 min-w-0">
-                                        <div className="p-2 bg-white rounded-lg shadow-sm border border-gray-100 group-hover:border-green-200 transition-colors">
+                                        <div className="p-2 bg-gray-50 rounded-lg group-hover:bg-green-50 transition-colors">
                                             <Package size={18} className="text-gray-400 group-hover:text-green-500 transition-colors" />
                                         </div>
                                         <div className="min-w-0">
                                             <p className="font-medium text-gray-800 truncate">{product.name}</p>
-                                            <p className="text-xs text-gray-400">
+                                            <p className="text-xs text-gray-400 mt-0.5">
                                                 {product.linkType === 'attachment' ? '附件' : product.linkType} · {new Date(product.linkedAt).toLocaleDateString()}
                                             </p>
                                         </div>
                                     </div>
-                                    <div className="flex items-center gap-2">
+                                    <div className="flex items-center gap-1 opacity-60 group-hover:opacity-100 transition-opacity">
                                         <button
                                             onClick={() => handleNavigateToProduct(product.id)}
-                                            className="p-2 text-gray-400 hover:text-blue-500 hover:bg-blue-50 rounded-lg transition-colors"
+                                            className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
                                             title="跳转到产品"
                                         >
                                             <ExternalLink size={16} />
                                         </button>
                                         <button
                                             onClick={() => handleUnlink(product.id)}
-                                            className="p-2 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                                            className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                                             title="取消关联"
                                         >
                                             <Unlink size={16} />
@@ -160,15 +169,16 @@ export default function AssetUsageModal({ isOpen, onClose, assetId, assetName, o
                 </div>
 
                 {/* Footer */}
-                <div className="px-6 py-4 bg-gray-50 border-t border-gray-100 flex justify-end">
+                <div className="px-6 py-4 bg-gray-50/80 backdrop-blur flex justify-end">
                     <button
                         onClick={onClose}
-                        className="px-5 py-2 text-gray-600 hover:text-gray-800 font-medium rounded-lg hover:bg-gray-100 transition-colors"
+                        className="px-5 py-2 text-gray-600 hover:text-gray-900 font-medium rounded-lg hover:bg-gray-200/50 transition-colors"
                     >
                         关闭
                     </button>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body
     );
 }

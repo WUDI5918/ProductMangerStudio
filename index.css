@@ -11,6 +11,12 @@
         font-family: 'Inter', system-ui, sans-serif;
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
+        /* 
+         * Prevent layout shift when modals open/close:
+         * This reserves space for the scrollbar even when not needed,
+         * so content doesn't jump when overflow:hidden is applied.
+         */
+        scrollbar-gutter: stable;
     }
 }
 

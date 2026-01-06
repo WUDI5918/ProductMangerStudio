@@ -59,9 +59,15 @@ export async function deleteFolder(id: string, deleteContents: boolean = false):
     if (!folder) throw new Error(`Folder ${id} not found`);
 
     if (deleteContents) {
-        // Delete all assets in this folder
+        // Delete all assets in this folder (including their links)
         const assets = await db.getAllFromIndex('assets', 'by-folder', id);
         for (const asset of assets) {
+            // First, delete all links to this asset
+            const links = await db.getAllFromIndex('product_asset_links', 'by-asset', asset.id);
+            for (const link of links) {
+                await db.delete('product_asset_links', link.id);
+            }
+            // Then delete the asset
             await db.delete('assets', asset.id);
         }
 
@@ -320,18 +326,6 @@ export async function unlinkAssetFromProduct(linkId: string): Promise<void> {
 }
 
 /**
- * Unlink an asset from a product by productId and assetId
- */
-export async function unlinkByProductAndAsset(productId: string, assetId: string): Promise<void> {
-    const db = await initDB();
-    const links = await db.getAllFromIndex('product_asset_links', 'by-product', productId);
-    const link = links.find(l => l.assetId === assetId);
-    if (link) {
-        await db.delete('product_asset_links', link.id);
-    }
-}
-
-/**
  * Get all assets linked to a product
  * @param category - Optional filter by display category
  */
@@ -438,6 +432,18 @@ export async function getAssetLinks(assetId: string): Promise<{ productId: strin
         linkType: link.displayCategory || 'attachment',
         createdAt: new Date(link.linkedAt).toISOString(),
     }));
+}
+
+/**
+ * Unlink an asset from a product by productId and assetId
+ */
+export async function unlinkByProductAndAsset(productId: string, assetId: string): Promise<void> {
+    const db = await initDB();
+    const links = await db.getAllFromIndex('product_asset_links', 'by-product', productId);
+    const link = links.find(l => l.assetId === assetId);
+    if (link) {
+        await db.delete('product_asset_links', link.id);
+    }
 }
 
 /**

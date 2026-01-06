@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { X, Search, Package, Check, Loader2 } from 'lucide-react';
 import { dbService } from '../services/db';
 import { LibraryItem } from '../types';
+import { useModalScrollLock } from '../hooks/useModalScrollLock';
 
 interface ProductPickerModalProps {
     isOpen: boolean;
@@ -51,6 +52,8 @@ export default function ProductPickerModal({
             }
         }
     };
+
+    useModalScrollLock(isOpen);
 
     if (!isOpen) return null;
 
@@ -114,14 +117,14 @@ export default function ProductPickerModal({
                                         key={product.id}
                                         onClick={() => setSelectedId(product.id)}
                                         className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-left transition-all ${selectedId === product.id
-                                                ? 'bg-blue-50 ring-2 ring-blue-500'
-                                                : 'hover:bg-gray-50'
+                                            ? 'bg-blue-50 ring-2 ring-blue-500'
+                                            : 'hover:bg-gray-50'
                                             }`}
                                     >
                                         {/* Checkbox */}
                                         <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${selectedId === product.id
-                                                ? 'bg-blue-500 border-blue-500'
-                                                : 'border-gray-300'
+                                            ? 'bg-blue-500 border-blue-500'
+                                            : 'border-gray-300'
                                             }`}>
                                             {selectedId === product.id && <Check size={12} className="text-white" />}
                                         </div>
@@ -154,8 +157,8 @@ export default function ProductPickerModal({
                             onClick={handleConfirm}
                             disabled={!selectedId}
                             className={`px-5 py-2 rounded-lg text-sm font-semibold transition-all ${selectedId
-                                    ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm hover:shadow-md'
-                                    : 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                                ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-sm hover:shadow-md'
+                                : 'bg-gray-200 text-gray-400 cursor-not-allowed'
                                 }`}
                         >
                             确认关联
