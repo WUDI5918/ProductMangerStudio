@@ -320,6 +320,18 @@ export async function unlinkAssetFromProduct(linkId: string): Promise<void> {
 }
 
 /**
+ * Unlink an asset from a product by productId and assetId
+ */
+export async function unlinkByProductAndAsset(productId: string, assetId: string): Promise<void> {
+    const db = await initDB();
+    const links = await db.getAllFromIndex('product_asset_links', 'by-product', productId);
+    const link = links.find(l => l.assetId === assetId);
+    if (link) {
+        await db.delete('product_asset_links', link.id);
+    }
+}
+
+/**
  * Get all assets linked to a product
  * @param category - Optional filter by display category
  */
@@ -412,6 +424,19 @@ export async function getAssetUsage(assetId: string): Promise<{ productId: strin
     return links.map(link => ({
         productId: link.productId,
         linkId: link.id,
+    }));
+}
+
+/**
+ * Get all links for an asset with full details
+ */
+export async function getAssetLinks(assetId: string): Promise<{ productId: string; linkType: string; createdAt: string }[]> {
+    const db = await initDB();
+    const links = await db.getAllFromIndex('product_asset_links', 'by-asset', assetId);
+    return links.map(link => ({
+        productId: link.productId,
+        linkType: link.displayCategory || 'attachment',
+        createdAt: new Date(link.linkedAt).toISOString(),
     }));
 }
 

@@ -13,6 +13,7 @@ interface AssetLibraryGridItemProps {
     onDoubleClick: (asset: Asset) => void;
     onPreview: (asset: Asset) => void;
     onDelete: (id: string) => void;
+    onShowUsage?: (asset: Asset) => void;
 }
 
 const formatSize = (bytes: number) => {
@@ -33,14 +34,15 @@ const AssetLibraryGridItem = memo(({
     onContextMenu,
     onDoubleClick,
     onPreview,
-    onDelete
+    onDelete,
+    onShowUsage
 }: AssetLibraryGridItemProps) => {
     return (
         <div
             id={`asset-${asset.id}`}
-            className={`group relative aspect-[3/4] rounded-xl overflow-hidden cursor-pointer transition-all duration-200 flex flex-col bg-white
+            className={`group relative aspect-[3/4] rounded-xl overflow-hidden cursor-pointer transition-all duration-300 flex flex-col bg-white
                 ${isHighlighted
-                    ? 'ring-4 ring-yellow-400 shadow-xl animate-pulse scale-[1.03]'
+                    ? 'ring-4 ring-yellow-400 shadow-[0_0_20px_rgba(250,204,21,0.5)] scale-[1.03]'
                     : isSelected
                         ? 'ring-2 ring-blue-500 shadow-md transform scale-[1.02]'
                         : 'border border-gray-100 hover:shadow-lg hover:-translate-y-1 hover:border-blue-200'
@@ -82,12 +84,16 @@ const AssetLibraryGridItem = memo(({
                 <span className="absolute bottom-2 right-2 px-1.5 py-0.5 bg-black/50 backdrop-blur-sm text-white text-[10px] font-bold rounded uppercase tracking-wider">
                     {asset.format || 'FILE'}
                 </span>
-                {/* Usage Count Badge - Moved to bottom-left to avoid checkbox overlap */}
+                {/* Usage Count Badge - Clickable to show usage details */}
                 {usageCount > 0 && (
-                    <div className="absolute bottom-2 left-2 flex items-center gap-1 px-1.5 py-0.5 bg-green-500/90 backdrop-blur-sm text-white text-[10px] font-bold rounded-full shadow-sm" title={`已被 ${usageCount} 个产品引用`}>
+                    <button
+                        className="absolute bottom-2 left-2 flex items-center gap-1 px-1.5 py-0.5 bg-green-500/90 backdrop-blur-sm text-white text-[10px] font-bold rounded-full shadow-sm hover:bg-green-600 hover:scale-105 transition-all cursor-pointer"
+                        title={`查看 ${usageCount} 个产品引用`}
+                        onClick={(e) => { e.stopPropagation(); onShowUsage?.(asset); }}
+                    >
                         <Link size={10} />
                         <span>{usageCount}</span>
-                    </div>
+                    </button>
                 )}
             </div>
 

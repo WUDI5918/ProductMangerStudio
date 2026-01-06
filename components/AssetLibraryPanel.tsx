@@ -14,6 +14,7 @@ import AssetLibraryGridItem from './AssetLibraryGridItem';
 import AssetLibraryListItem from './AssetLibraryListItem';
 import AssetLibraryFolderItem from './AssetLibraryFolderItem';
 import ProductPickerModal from './ProductPickerModal';
+import AssetUsageModal from './AssetUsageModal';
 import { useNavigation } from '../context/NavigationContext';
 
 // Helper to format file size
@@ -106,6 +107,9 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
     const [showProductPicker, setShowProductPicker] = useState(false);
     const [linkingAssetIds, setLinkingAssetIds] = useState<string[]>([]);
 
+    // Asset Usage Modal State
+    const [usageModalAsset, setUsageModalAsset] = useState<Asset | null>(null);
+
     // Initial Load
     useEffect(() => {
         loadFolders();
@@ -135,6 +139,8 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                         if (element) {
                             element.scrollIntoView({ behavior: 'smooth', block: 'center' });
                         }
+                        // Show toast
+                        addToast(`已定位到: ${asset.name}`, 'success');
                         // Clear highlight after animation
                         setTimeout(() => {
                             setHighlightedAssetId(null);
@@ -215,6 +221,11 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
     useEffect(() => {
         loadUsageCounts();
     }, [assets, loadUsageCounts]);
+
+    // Handle showing usage modal
+    const handleShowUsage = useCallback((asset: Asset) => {
+        setUsageModalAsset(asset);
+    }, []);
 
     // Handle linking assets to a product
     const handleLinkToProduct = useCallback(async (productId: string, productName: string) => {
@@ -1238,6 +1249,7 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                                                 onDoubleClick={handleDoubleClick}
                                                 onPreview={handlePreviewAsset}
                                                 onDelete={handleDeleteAsset}
+                                                onShowUsage={handleShowUsage}
                                             />
                                         ))}
                                     </div>
@@ -1273,6 +1285,7 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                                                         onDoubleClick={handleDoubleClick}
                                                         onPreview={handlePreviewAsset}
                                                         onDelete={handleDeleteAsset}
+                                                        onShowUsage={handleShowUsage}
                                                     />
                                                 ))}
                                             </tbody>
@@ -1568,6 +1581,15 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
                     ? `将选中的 ${linkingAssetIds.length} 个资产关联到目标产品`
                     : '选择要关联的目标产品'
                 }
+            />
+
+            {/* Asset Usage Details Modal */}
+            <AssetUsageModal
+                isOpen={!!usageModalAsset}
+                onClose={() => setUsageModalAsset(null)}
+                assetId={usageModalAsset?.id || ''}
+                assetName={usageModalAsset?.name || ''}
+                onUnlink={loadUsageCounts}
             />
         </div>
     );

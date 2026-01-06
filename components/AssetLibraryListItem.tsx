@@ -13,6 +13,7 @@ interface AssetLibraryListItemProps {
     onDoubleClick: (asset: Asset) => void;
     onPreview: (asset: Asset) => void;
     onDelete: (id: string) => void;
+    onShowUsage?: (asset: Asset) => void;
 }
 
 const formatSize = (bytes: number) => {
@@ -37,13 +38,14 @@ const AssetLibraryListItem = memo(({
     onContextMenu,
     onDoubleClick,
     onPreview,
-    onDelete
+    onDelete,
+    onShowUsage
 }: AssetLibraryListItemProps) => {
     return (
         <tr
             id={`asset-${asset.id}`}
             className={`group cursor-pointer transition-colors ${isHighlighted
-                ? 'bg-yellow-100 animate-pulse'
+                ? 'bg-yellow-50 shadow-[inset_0_0_0_2px_rgba(250,204,21,0.6)]'
                 : isSelected
                     ? 'bg-blue-50/60'
                     : 'hover:bg-gray-50'
@@ -80,12 +82,16 @@ const AssetLibraryListItem = memo(({
                         </div>
                     )}
                     <span className="truncate max-w-[200px] md:max-w-md">{asset.name}</span>
-                    {/* Usage Count Badge */}
+                    {/* Usage Count Badge - Clickable */}
                     {usageCount > 0 && (
-                        <div className="flex items-center gap-1 px-1.5 py-0.5 bg-green-100 text-green-700 text-[10px] font-bold rounded-full shrink-0" title={`已被 ${usageCount} 个产品引用`}>
+                        <button
+                            className="flex items-center gap-1 px-1.5 py-0.5 bg-green-100 text-green-700 text-[10px] font-bold rounded-full shrink-0 hover:bg-green-200 transition-colors cursor-pointer"
+                            title={`查看 ${usageCount} 个产品引用`}
+                            onClick={(e) => { e.stopPropagation(); onShowUsage?.(asset); }}
+                        >
                             <Link size={10} />
                             <span>{usageCount}</span>
-                        </div>
+                        </button>
                     )}
                 </div>
             </td>
