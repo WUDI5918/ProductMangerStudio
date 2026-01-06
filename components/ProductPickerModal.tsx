@@ -1,15 +1,26 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { X, Search, Package, Check, Loader2 } from 'lucide-react';
+import { X, Search, Package, Check, Loader2, FileText, Image, Box, Table2, Paperclip, FolderOpen } from 'lucide-react';
 import { dbService } from '../services/db';
-import { LibraryItem } from '../types';
+import { LibraryItem, FileCategory } from '../types';
 import { useModalScrollLock } from '../hooks/useModalScrollLock';
+
+// File category tabs definition
+const FILE_TABS: { id: FileCategory; label: string; icon: React.ComponentType<{ className?: string; size?: number }> }[] = [
+    { id: 'manual', label: '产品手册', icon: FileText },
+    { id: 'guide', label: '指导手册', icon: FileText },
+    { id: '2d', label: '2D图纸', icon: Image },
+    { id: '3d', label: '3D图纸', icon: Box },
+    { id: 'bom', label: '产品BOM', icon: Table2 },
+    { id: 'attachment', label: '其他附件', icon: Paperclip },
+];
 
 interface ProductPickerModalProps {
     isOpen: boolean;
     onClose: () => void;
-    onSelect: (productId: string, productName: string) => void;
+    onSelect: (productId: string, productName: string, category: FileCategory) => void;
     title?: string;
     description?: string;
+    showCategoryPicker?: boolean; // New prop to enable category selection
 }
 
 export default function ProductPickerModal({
@@ -17,16 +28,21 @@ export default function ProductPickerModal({
     onClose,
     onSelect,
     title = '选择产品',
-    description = '选择要关联的目标产品'
+    description = '选择要关联的目标产品',
+    showCategoryPicker = true
 }: ProductPickerModalProps) {
     const [products, setProducts] = useState<(LibraryItem & { createdAt: string })[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedId, setSelectedId] = useState<string | null>(null);
+    const [selectedCategory, setSelectedCategory] = useState<FileCategory>('attachment');
 
     useEffect(() => {
         if (isOpen) {
             setIsLoading(true);
+            setSelectedId(null);
+            setSelectedCategory('attachment');
+            setSearchQuery('');
             dbService.getDatasets().then(datasets => {
                 setProducts(datasets.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
                 setIsLoading(false);
@@ -48,7 +64,7 @@ export default function ProductPickerModal({
         if (selectedId) {
             const product = products.find(p => p.id === selectedId);
             if (product) {
-                onSelect(selectedId, product.generatedName);
+                onSelect(selectedId, product.generatedName, selectedCategory);
             }
         }
     };
@@ -60,11 +76,11 @@ export default function ProductPickerModal({
     return (
         <>
             {/* Backdrop */}
-            <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[100]" onClick={onClose} />
+            <div className="fixed inset-0 bg-black/60 z-[100]" onClick={onClose} />
 
             {/* Modal */}
             <div className="fixed inset-0 z-[101] flex items-center justify-center p-4">
-                <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[80vh] flex flex-col overflow-hidden">
+                <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden">
                     {/* Header */}
                     <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
                         <div>
@@ -95,7 +111,7 @@ export default function ProductPickerModal({
                     </div>
 
                     {/* Product List */}
-                    <div className="flex-1 overflow-y-auto px-3 py-2">
+                    <div className="flex-1 overflow-y-auto px-3 py-2 min-h-[200px]">
                         {isLoading ? (
                             <div className="flex items-center justify-center py-12">
                                 <Loader2 size={24} className="text-blue-500 animate-spin" />
@@ -144,6 +160,35 @@ export default function ProductPickerModal({
                             </div>
                         )}
                     </div>
+
+                    {/* Category Selection */}
+                    {showCategoryPicker && selectedId && (
+                        <div className="px-6 py-4 border-t border-gray-100 bg-gradient-to-b from-gray-50/50 to-white">
+                            <div className="flex items-center gap-2 mb-3">
+                                <FolderOpen size={16} className="text-gray-500" />
+                                <span className="text-sm font-medium text-gray-700">选择关联位置</span>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2">
+                                {FILE_TABS.map(tab => {
+                                    const Icon = tab.icon;
+                                    const isSelected = selectedCategory === tab.id;
+                                    return (
+                                        <button
+                                            key={tab.id}
+                                            onClick={() => setSelectedCategory(tab.id)}
+                                            className={`flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs font-medium transition-all ${isSelected
+                                                ? 'bg-blue-600 text-white shadow-sm shadow-blue-200'
+                                                : 'bg-white border border-gray-200 text-gray-600 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600'
+                                                }`}
+                                        >
+                                            <Icon size={14} className={isSelected ? 'text-blue-200' : 'text-gray-400'} />
+                                            <span className="truncate">{tab.label}</span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    )}
 
                     {/* Footer */}
                     <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-gray-100 bg-gray-50/50">

@@ -242,14 +242,24 @@ export default function AssetLibraryPanel({ onClose, pickerMode = false, onAsset
     }, []);
 
     // Handle linking assets to a product
-    const handleLinkToProduct = useCallback(async (productId: string, productName: string) => {
+    const handleLinkToProduct = useCallback(async (productId: string, productName: string, category: string = 'attachment') => {
         if (linkingAssetIds.length === 0) return;
 
         try {
             for (const assetId of linkingAssetIds) {
-                await assetService.linkAssetToProduct(productId, assetId, 'attachment');
+                await assetService.linkAssetToProduct(productId, assetId, category as any);
             }
-            addToast(`已将 ${linkingAssetIds.length} 个资产关联到 "${productName}"`, 'success');
+            // Get category label for toast message
+            const categoryLabels: Record<string, string> = {
+                'manual': '产品手册',
+                'guide': '指导手册',
+                '2d': '2D图纸',
+                '3d': '3D图纸',
+                'bom': '产品BOM',
+                'attachment': '其他附件'
+            };
+            const categoryLabel = categoryLabels[category] || '其他附件';
+            addToast(`已将 ${linkingAssetIds.length} 个资产关联到 "${productName}" 的 ${categoryLabel}`, 'success');
             setShowProductPicker(false);
             setLinkingAssetIds([]);
             setSelectedIds(new Set());
