@@ -117,6 +117,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
     // Delete Modal State
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
     const [itemToDelete, setItemToDelete] = useState<{ id: string; name: string } | null>(null);
+    const [tabToDelete, setTabToDelete] = useState<string | null>(null);
 
     const fetchDatasets = async () => {
         // Only set loading true if it's the very first load or explicit reload logic
@@ -714,9 +715,14 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
         setActiveTab(name);
     };
 
-    const handleDeleteCustomTab = async (tabLabel: string, e: React.MouseEvent) => {
+    const handleDeleteCustomTab = (tabLabel: string, e: React.MouseEvent) => {
         e.stopPropagation();
-        if (!selectedItem || !confirm(`确定要删除"${tabLabel}"标签及其下的文件吗？`)) return;
+        setTabToDelete(tabLabel);
+    };
+
+    const confirmDeleteCustomTab = async () => {
+        if (!selectedItem || !tabToDelete) return;
+        const tabLabel = tabToDelete;
 
         // 1. Remove files in this category
         const filesToRemove = files.filter(f => f.category === tabLabel);
@@ -731,6 +737,7 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
         if (activeTab === tabLabel) {
             setActiveTab('manual');
         }
+        setTabToDelete(null);
     };
 
     const activeComponents = useMemo(() => {
@@ -2469,6 +2476,14 @@ const DataCenterPanel: React.FC<DataCenterPanelProps> = ({ items }) => {
                 onConfirm={confirmDeleteDataset}
                 itemName={itemToDelete?.name}
                 description="的所有数据吗？"
+            />
+
+            <DeleteConfirmationModal
+                isOpen={!!tabToDelete}
+                onClose={() => setTabToDelete(null)}
+                onConfirm={confirmDeleteCustomTab}
+                itemName={`标签 "${tabToDelete}"`}
+                description="该操作将永久删除此标签及其下的所有文件。"
             />
 
             <AISettingsModal
